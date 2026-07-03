@@ -12,6 +12,11 @@
       "name": "finance-organizer",
       "source": "./finance-organizer",
       "description": "Interview-based setup, then Finance Inbox triage & filing and configurable bookkeeping (Beancount or simple ledger), tailored to the user's company structure, accounts, locality/tax, and branding. Optional related-party, claims, payment-plan, bill-reminders, and brand-output modules."
+    },
+    {
+      "name": "finance-organizer-brock",
+      "source": "./finance-organizer-brock",
+      "description": "Optional add-on for Brock Health PHSP users (requires finance-organizer): fills the official Brock Health Spreadsheet Claim Form (GST-5) — bundled blank template, per-period working form, duplicate and form-full guards, period rollover with a submit reminder. Activates when config claims.provider is 'brock'."
     }
   ]
 }

@@ -271,6 +271,14 @@ When you ask, Claude edits the files in place, you review, and you commit/push a
 
 ---
 
+## 10b. Add-on plugins
+
+The marketplace also carries optional add-ons that extend the core plugin for a specific provider or workflow. They read the same `.finance-organizer/config.yaml` and require the core plugin.
+
+- **finance-organizer-brock** — for users whose health-spending plan is a **Brock Health PHSP** (brockhealth.ca). Instead of the generic `claims-helper` tracker, its `brock-claim` skill maintains Brock's **official Spreadsheet Claim Form (GST-5)** from a bundled blank template: one working form per claim period, duplicate and form-full guards, and a fresh blank carried forward each period. Activates when the config has `claims.provider: brock`.
+
+---
+
 ## 11. Installing & sharing
 
 Friends can install in either of two ways:

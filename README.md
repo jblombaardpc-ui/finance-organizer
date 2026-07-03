@@ -2,7 +2,7 @@
 
 An onboarding-driven finance organizer for individuals and small businesses. It interviews the user about how their finances are set up, then keeps a **Finance Inbox** tidy and the **books** current — adapting to *their* company structure, accounts, locality/tax, and branding rather than anyone's hardcoded setup. It's built to handle the common reality that personal and business accounts overlap.
 
-This is a self-contained marketplace holding one plugin, **`finance-organizer`**. Nothing here touches anyone's live books — a user's data and settings live in a `.finance-organizer/` folder inside *their own* working folder, created during onboarding.
+This is a self-contained marketplace holding the core **`finance-organizer`** plugin plus an optional add-on, **`finance-organizer-brock`**. Nothing here touches anyone's live books — a user's data and settings live in a `.finance-organizer/` folder inside *their own* working folder, created during onboarding.
 
 ## Setup
 
@@ -43,6 +43,10 @@ The skills call helper scripts via Claude's `${CLAUDE_PLUGIN_ROOT}` path variabl
 ### Share with a friend
 
 Send them this repo (or the `finance-organizer-0.6.0.plugin` file); they set it up with any of the above, then say **"set up my finances"**.
+
+## Add-on: finance-organizer-brock (optional)
+
+For users whose health-spending plan is a **Brock Health PHSP** (https://www.brockhealth.ca). It replaces the core generic claims tracker with Brock's **official Spreadsheet Claim Form (GST-5)** — bundled blank template, per-period working form, duplicate/form-full guards, and period rollover. **Requires the core `finance-organizer` plugin** (it reads the same config and activates when `claims.provider: brock`). Install from this marketplace or via `finance-organizer-brock-0.1.0.plugin` at the repo root. See `finance-organizer-brock/README.md`.
 
 ## Recommended companions (optional)
 

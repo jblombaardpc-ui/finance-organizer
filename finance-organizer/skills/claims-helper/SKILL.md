@@ -12,6 +12,8 @@ description: >
 
 Read `.finance-organizer/config.yaml` → `claims` (plan_name, eligible[], ineligible[], admin_fee_pct, tax_on_fee_pct, form_path, period_end).
 
+> Brock Health PHSP users can install the **finance-organizer-brock** add-on plugin, which fills Brock's official claim form (GST-5) directly; when `claims.provider` is `brock`, its `brock-claim` skill takes over from this one.
+
 ## Eligibility first
 
 Add only **eligible** out-of-pocket amounts (config `eligible`), e.g. amounts not covered by other insurance, prescriptions, dental, vision. Exclude anything in `ineligible` (e.g. cosmetics, gym) and note what you excluded. If a document mixes both, claim only the eligible portion.

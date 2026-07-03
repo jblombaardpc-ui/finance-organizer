@@ -3,6 +3,20 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [finance-organizer-brock 0.1.0] — 2026-07-03
+
+First release of the **finance-organizer-brock** add-on plugin (new sibling plugin in this marketplace; requires the core finance-organizer plugin).
+
+### Added
+- `brock-claim` skill: maintains the official **Brock Health Spreadsheet Claim Form (GST-5)** for Brock Health PHSP users — reads the shared `.finance-organizer/config.yaml` `claims:` block and activates when `claims.provider: brock` (otherwise the core `claims-helper` applies). New optional config keys documented: `claims.provider`, `claims.plan_account`, `claims.company_name`, `claims.contact_email`.
+- `scripts/fill_brock_claim.py`: fills the form's header and line-item rows (8–37); guards against duplicate patient+date+amount items, warns and exits nonzero when the form is full (start a continuation form), and parses `$`/comma-formatted amounts. All header fields and paths are CLI arguments — nothing user-specific is baked in.
+- `templates/Brock-Health-Spreadsheet-Claim-Form-GST-5.xls`: Brock's blank public claim form, bundled so each claim period can start from a fresh working copy (converted to `.xlsx` via LibreOffice).
+- `references/brock-phsp.md`: short factual primer on Brock PHSPs (no premiums, 5% admin fee + GST, tax treatment, claim-period concept) with a "not tax advice" note.
+- Packaged plugin file `finance-organizer-brock-0.1.0.plugin` at the repo root; registered in `.claude-plugin/marketplace.json`.
+
+### Changed (core plugin docs only)
+- `finance-organizer/skills/claims-helper/SKILL.md` now notes that Brock Health users can install the add-on for direct form-filling; repo README and EXPLAINER mention the add-on.
+
 ## [0.6.0] — 2026-07-01
 
 Audit-fix release: script correctness, doc accuracy, and packaging.
