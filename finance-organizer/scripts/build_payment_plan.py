@@ -47,8 +47,12 @@ def clean_money(x):
         s = s[1:-1].strip()
     for ch in ("$", "\u20ac", "\u00a3", "\u00a0", " "):
         s = s.replace(ch, "")
+    if s.startswith("+"):
+        s = s[1:]
     if "," in s and "." in s:
         if s.rfind(",") > s.rfind("."):   # 1.234,56 — comma is the decimal point
+            if not re.fullmatch(r"-?\d{1,3}(\.\d{3})+,\d+", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
             s = s.replace(".", "").replace(",", ".")
         else:                              # 1,234.56 — comma is thousands
             if not re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):
@@ -122,9 +126,12 @@ def main():
         r["no_amount"] = not str(r.get("amount") if r.get("amount") is not None else "").strip()
         r["amount_c"] = cents(r.get("amount"), f"invoice {r.get('invoice', '?')}")
         r["gst_c"] = cents(r.get("gst"), f"invoice {r.get('invoice', '?')} gst") if r.get("gst") else 0
+        r["bad_date"] = bool((r.get("date") or "").strip()) and norm_date_key(r.get("date")) is None
     # oldest first (dates ISO-normalized for sorting, so 2026-5-2 packs in May, not
     # after December); invoices with a missing/empty date sort LAST (flagged below)
-    inv.sort(key=lambda r: (not (r.get("date") or "").strip(),
+    # unrecognized date formats sort LAST with the empty ones (and get flagged) —
+    # a raw-string fallback would let "05/02/2026" sort ahead of every ISO date
+    inv.sort(key=lambda r: (not (r.get("date") or "").strip() or r["bad_date"],
                             norm_date_key(r.get("date")) or (r.get("date") or "").strip(),
                             str(r.get("invoice", ""))))
 
@@ -185,6 +192,7 @@ def main():
     credits = [r for r in inv if r["amount_c"] < 0]
     noamount = [r for r in inv if r["no_amount"]]
     nodate = [r for r in inv if not (r.get("date") or "").strip()]
+    baddate = [r for r in inv if r["bad_date"]]
     if oversize:
         out.append("")
         out.append(f"**{len(oversize)} invoice(s) exceed the {sym}{money(limit_c)} daily limit** — "
@@ -208,6 +216,11 @@ def main():
         out.append("")
         out.append(f"**{len(nodate)} invoice(s) have no date — verify** before paying "
                    "(scheduled last): " + ", ".join(str(r.get("invoice", "?")) for r in nodate))
+    if baddate:
+        out.append("")
+        out.append(f"**{len(baddate)} invoice(s) have an unrecognized date format — verify** "
+                   "(scheduled last; use YYYY-MM-DD): "
+                   + ", ".join(f"{r.get('invoice', '?')} ({r.get('date')})" for r in baddate))
     text = "\n".join(out) + "\n"
 
     if a.out:
@@ -226,6 +239,9 @@ def main():
         print(f"WARNING: invoice {r.get('invoice','?')} has no amount — verify")
     for r in nodate:
         print(f"WARNING: invoice {r.get('invoice','?')} has no date — verify (scheduled last)")
+    for r in baddate:
+        print(f"WARNING: invoice {r.get('invoice','?')} date {r.get('date')!r} not YYYY-MM-DD — "
+              "verify (scheduled last)")
 
 
 if __name__ == "__main__":

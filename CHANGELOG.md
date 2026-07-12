@@ -3,6 +3,22 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.6.4 / finance-organizer-brock 0.1.4] — 2026-07-12
+
+Hardening from v0.6.3's own pre-release hostile diff review (the review that cleared the release also found four edge defects; they missed the published commit and ship here).
+
+### Fixed
+- The euro branch of `clean_money` now validates dot-thousands grouping (garbled `"12.34,56"` previously parsed silently as 1234.56 — the mirror image of the anglo guard that v0.6.3 added; all four script copies stay byte-identical).
+- `+`-prefixed amounts (`+1,234.56`) parse again — v0.6.3's guard regexes rejected them with a misleading "bad grouping" error.
+- Payment-plan invoices with an unrecognized date format (e.g. `05/02/2026`) now sort LAST and are flagged "verify" — the raw-string fallback let them sort ahead of every ISO date, quietly distorting oldest-first packing.
+- `init_beancount.py` warns when two chart categories collide into one account after accent simplification (Café/Cafe) instead of silently merging them.
+
+### Verified (same review)
+- Fee rounding fuzz-tested over 1M cases against exact Decimal arithmetic (0 mismatches); FY bounds gap/overlap-free across leap years 2022–2030; both `.plugin` packages byte-identical to source.
+
+### Changed
+- Repackaged: `finance-organizer-0.6.4.plugin`, `finance-organizer-brock-0.1.4.plugin` (0.6.3/0.1.3 packages removed).
+
 ## [0.6.3 / finance-organizer-brock 0.1.3] — 2026-07-12
 
 Second same-day audit-fix release: a fresh 4-lens audit of v0.6.2 (fresh-eyes script testing, hostile review of the v0.6.2 diff itself, docs consistency, German-freelancer first-run simulation) found the v0.6.2 money-parsing fix stopped one directory short, plus boundary bugs in the new code.

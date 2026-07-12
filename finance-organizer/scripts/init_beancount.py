@@ -93,11 +93,14 @@ def main():
         opens.append(("Expenses:Uncategorized", "standard"))
     opens.append(("Equity:Opening-Balances", "standard"))
 
-    seen, uniq = set(), []
+    seen, uniq = {}, []
     for acct, note in opens:
         if acct not in seen:
-            seen.add(acct)
+            seen[acct] = note
             uniq.append((acct, note))
+        elif note != seen[acct]:
+            print(f"note: '{note}' collides with '{seen[acct]}' after name simplification — "
+                  f"both map to {acct}; rename one in the config/chart if they are distinct")
 
     os.makedirs(a.out, exist_ok=True)
     od = a.open_date

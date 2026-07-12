@@ -62,8 +62,12 @@ def clean_money(x):
         s = s[1:-1].strip()
     for ch in ("$", "\u20ac", "\u00a3", "\u00a0", " "):
         s = s.replace(ch, "")
+    if s.startswith("+"):
+        s = s[1:]
     if "," in s and "." in s:
         if s.rfind(",") > s.rfind("."):   # 1.234,56 — comma is the decimal point
+            if not re.fullmatch(r"-?\d{1,3}(\.\d{3})+,\d+", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
             s = s.replace(".", "").replace(",", ".")
         else:                              # 1,234.56 — comma is thousands
             if not re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):

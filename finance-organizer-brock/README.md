@@ -16,7 +16,7 @@ An **add-on** to the [finance-organizer](../finance-organizer/) plugin for users
 
 ## Install
 
-Install **finance-organizer** first, then this add-on, either from this marketplace (Settings → Capabilities → Plugins → the marketplace → enable `finance-organizer-brock`) or from the packaged `finance-organizer-brock-0.1.3.plugin` file at the repo root.
+Install **finance-organizer** first, then this add-on, either from this marketplace (Settings → Capabilities → Plugins → the marketplace → enable `finance-organizer-brock`) or from the packaged `finance-organizer-brock-0.1.4.plugin` file at the repo root.
 
 ## Quick start
 

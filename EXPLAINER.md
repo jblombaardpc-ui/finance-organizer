@@ -284,7 +284,7 @@ The marketplace also carries optional add-ons that extend the core plugin for a 
 Friends can install in either of two ways:
 
 1. **Marketplace (recommended):** Settings → Capabilities → Plugins → add marketplace → from repository, then enable `finance-organizer`. Updates flow through git.
-2. **`.plugin` file:** install the packaged `finance-organizer-0.6.3.plugin` (at the repo root) directly.
+2. **`.plugin` file:** install the packaged `finance-organizer-0.6.4.plugin` (at the repo root) directly.
 
 Then they just say **"set up my finances"** and the onboarding takes it from there.
 
