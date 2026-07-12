@@ -48,6 +48,10 @@ Send them this repo (or the `finance-organizer-0.6.4.plugin` file); they set it 
 
 For users whose health-spending plan is a **Brock Health PHSP** (https://www.brockhealth.ca). It replaces the core generic claims tracker with Brock's **official Spreadsheet Claim Form (GST-5)** — bundled blank template, per-period working form, duplicate/form-full guards, and period rollover. **Requires the core `finance-organizer` plugin** (it reads the same config and activates when `claims.provider: brock`). Install from this marketplace or via `finance-organizer-brock-0.1.4.plugin` at the repo root. See `finance-organizer-brock/README.md`.
 
+## Tests
+
+`bash tests/run_tests.sh` — compiles every script, runs the regression suite (every defect found by the 2026-07 audits is encoded as a test), and verifies the packaged `.plugin` files match the source tree. **Run before any release, and add a test with every fix.**
+
 ## Recommended companions (optional)
 
 Onboarding will offer to use these if installed — they make setup richer but aren't required:
