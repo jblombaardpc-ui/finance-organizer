@@ -24,8 +24,14 @@ claims twice. If items don't fit in the remaining rows, the script warns loudly 
 exits nonzero — start a continuation form.
 """
 import argparse, os, sys, subprocess, datetime, shutil
+from decimal import Decimal, ROUND_HALF_UP
 
 CUR = "_(\\$* #,##0.00_);_(\\$* \\(#,##0.00\\);_(\\$* \\-??_);_(@_)"
+
+
+def half_up(x):
+    """Round half-up like the form's Excel ROUND(), not Python's banker's rounding."""
+    return float(Decimal(str(x)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 def parse_amount(s):
@@ -153,10 +159,10 @@ def main():
         v = ws2.cell(row=r, column=4).value
         if isinstance(v, (int, float)):
             amts.append(float(v))
-    A = round(sum(amts), 2)
-    B = round(A * 0.05, 2)
-    C = round(B * 0.05, 2)
-    T = round(A + B + C, 2)
+    A = half_up(sum(amts))
+    B = half_up(A * 0.05)
+    C = half_up(B * 0.05)
+    T = half_up(A + B + C)
     print(f"added {added} line(s) to {os.path.basename(form)}")
     print(f"Total Claim (A): {A:.2f} | Admin 5% (B): {B:.2f} | GST (C): {C:.2f} | Total Fee Payable: {T:.2f}")
     if not_added:

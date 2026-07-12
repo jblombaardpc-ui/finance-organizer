@@ -49,12 +49,17 @@ def main():
     fye = s.get("fiscal_year_end") or cfg.get("company", {}).get("fiscal_year_end", "12-31")
 
     role_root = {"operating": "Assets:Bank", "savings": "Assets:Bank", "tax": "Assets:Bank",
-                 "card": "Liabilities:CreditCard", "loc": "Liabilities:LOC"}
+                 "card": "Liabilities:CreditCard", "loc": "Liabilities:LOC",
+                 "loan": "Liabilities:Loan", "mortgage": "Liabilities:Loan"}
     opens = []
     for ac in cfg.get("accounts", []):
         if ac.get("set") != a.setid:
             continue
-        root = role_root.get(ac.get("role", "operating"), "Assets:Bank")
+        role = ac.get("role", "operating")
+        if role not in role_root:
+            print(f"note: unknown role '{role}' for account '{ac.get('name', '?')}' — "
+                  f"scaffolding under Assets:Bank; edit accounts.beancount if that's wrong")
+        root = role_root.get(role, "Assets:Bank")
         base = tok(ac.get("name", "Account"))
         acct = f"{root}:{base}{ac['last4']}" if ac.get("last4") else f"{root}:{base}"
         opens.append((acct, ac.get("name", "")))

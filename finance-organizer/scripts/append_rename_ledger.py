@@ -45,7 +45,9 @@ def main():
     orig_name = os.path.basename(a.original) if a.original else ""
     ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 
-    need_header = not os.path.exists(a.ledger)
+    # header when the file is missing OR empty (a 0-byte ledger from an aborted
+    # first write must not produce headerless rows that break dedup_check)
+    need_header = not os.path.exists(a.ledger) or os.path.getsize(a.ledger) == 0
     d = os.path.dirname(a.ledger)
     if d:
         os.makedirs(d, exist_ok=True)

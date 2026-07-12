@@ -19,7 +19,8 @@ household:                   # from onboarding: "how many household members?"
 
 ledger:
   backend: "beancount"        # beancount | simple
-  beancount_main: "Business - Example Pro Corp/Beancount/main.beancount"
+  # NOTE: the ledger path that matters is each set's ledger_main below —
+  # no script reads a global ledger.beancount_main.
 
 sets_of_books:
   - id: "business"
@@ -39,8 +40,12 @@ sets_of_books:
     type: "personal"
     fiscal_year_end: "12-31"
     folder: "Personal - John Doe"
+    ledger_main: "Personal - John Doe/Beancount/main.beancount"   # every Beancount set needs one for reports
 
 overlap:
+  # For an incorporated business this is the shareholder loan; a SOLE PROPRIETOR
+  # would use owner's-draw style names instead, e.g. "Liabilities:DueToOwner" or
+  # "Equity:OwnerDraw" — use whatever your accountant prefers.
   shareholder_loan_account: "Liabilities:Current:DueToShareholder"
   due_from_business_account: "Assets:DueFromBusiness"
   personal_card_expense_doc: "Business - Example Pro Corp/Reports/Expenses Paid on Personal Cards.md"
@@ -116,11 +121,14 @@ related_parties:
 
 claims:
   plan_name: "Health Spending Account"
+  # provider: "brock"          # set when the plan is administered by Brock Health —
+  #                            # the finance-organizer-brock add-on then fills the
+  #                            # official GST-5 .xlsx form instead of the CSV tracker
   eligible: ["prescriptions", "dental", "vision", "out-of-pocket medical not covered by other insurance"]
   ineligible: ["cosmetics / skincare", "gym / fitness"]
   admin_fee_pct: 0.05
   tax_on_fee_pct: 0.05
-  form_path: "Personal - Jane Doe/Claims/Claim Form - {period} (working).xlsx"
+  form_path: "Personal - Jane Doe/Claims/Claim Tracker - {period}.csv"   # generic tracker is CSV; the Brock add-on uses its own .xlsx form
   period_end: "08-31"
 
 calendar:                      # provider-agnostic — Google Calendar, Microsoft Outlook/365, etc.

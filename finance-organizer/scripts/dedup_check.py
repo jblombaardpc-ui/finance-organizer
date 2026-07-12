@@ -48,11 +48,12 @@ def main():
         return
 
     md5_hits, name_hits = [], []
-    with open(a.ledger, newline="") as f:
+    with open(a.ledger, newline="", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             if row.get("md5") and row["md5"] == fmd5:
                 md5_hits.append(row)
-            if row.get("original_name") == fname or os.path.basename(row.get("new_path", "")) == fname:
+            # short/hand-mangled rows give None values — treat as blank, don't crash
+            if row.get("original_name") == fname or os.path.basename(row.get("new_path") or "") == fname:
                 name_hits.append(row)
 
     if md5_hits:

@@ -3,6 +3,34 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.6.2 / finance-organizer-brock 0.1.2] — 2026-07-12
+
+Audit-fix release for the 2026-07-12 from-scratch audit (three independent audit passes with live adversarial testing). Theme: messy real-world input now fails **loudly** instead of producing silently wrong numbers.
+
+### Fixed — silent wrong money (HIGH)
+- **Excel BOM:** every CSV read now uses `encoding="utf-8-sig"` (`reports.py`, `build_payment_plan.py`, `claims_tracker.py`, `dedup_check.py`). Previously a ledger/invoice CSV saved as Excel "CSV UTF-8" corrupted the first column name, making the simple-backend report print all zeros and payment plans lose every invoice number — silently.
+- **Locale money parsing:** `reports.py num()` and `build_payment_plan.py cents()` now handle decimal commas (`"1.234,56"`), €/£ symbols, and accounting negatives (`"(45.00)"`), and abort loudly on unparseable amounts. Previously `"1.234,56"` silently became **$1.23**.
+
+### Fixed — guards & contracts (MED)
+- **`claims_tracker.py` duplicate guard now normalizes dates** (`2026-5-1` == `2026-05-01`) and validates item dates, matching the Brock filler; previously a re-formatted date double-claimed. Also: blank eligible flag now defaults to **Y** (a trailing `|` no longer silently zeroes a claim), the cumulative-totals pass tolerates `$`/comma amounts and **warns** about unparseable rows, fees round half-up like the form's Excel `ROUND()`, and the script **refuses `.xls(x)` tracker paths** (the generic tracker is CSV; the official Brock form belongs to the add-on).
+- **`config.example.yaml`:** `claims.form_path` is now a `.csv` (was an `.xlsx` fed to the CSV-only tracker); documented `claims.provider` (with `brock` add-on activation); the `spouse` set got its missing `ledger_main`; `ledger.beancount_main` replaced by a note (reserved — no script reads it, also marked in the schema); sole-proprietor owner's-draw guidance added to `overlap`.
+- **`claims.provider` is now documented end-to-end** (config-schema, example, and a new onboarding question "who administers the plan?"), so the Brock add-on can actually activate from a normal onboarding.
+- **`reports.py`:** skipped rows (unparseable date or amount) are now **counted and reported** in the output and on stderr instead of silently excluded; added fiscal-year periods (`--period FY2026` uses the set's `fiscal_year_end`).
+- **`build_payment_plan.py`:** the daily-limit packing now counts only **outbound (positive)** amounts, credit/negative lines are flagged "confirm netting" (table + warnings + stderr), and missing amounts are flagged "no amount — verify" (symmetric with the no-date flag).
+- **Tax guidance de-Canada'd:** `ledger-beancount.md` now distinguishes tax-inclusive (GST/VAT) from tax-exclusive (US sales tax) booking and states that `config.tax` is guidance-only (no script applies the rate).
+
+### Fixed — rough edges (LOW)
+- `init_beancount.py`: `role: loan` / `mortgage` scaffold as **liabilities** (previously any unknown role silently became `Assets:Bank`; unknown roles now print a note); schema role list updated.
+- `append_rename_ledger.py`: header is written when the ledger file is missing **or empty** (a 0-byte ledger no longer produces headerless rows that break dedup_check).
+- `dedup_check.py`: short/hand-mangled ledger rows no longer crash the check (`basename(None)` TypeError).
+- `split_scan.py --info`: the suggested `--ranges` example is now valid for PDFs under 4 pages (previously suggested `4-3` for a 3-page scan).
+- `finance-organizer-brock/scripts/fill_brock_claim.py`: printed totals round half-up to match the form's Excel `ROUND()` (was Python banker's rounding — 1¢ off on exact half-cents).
+- Docs: README module list includes sync-financials; the reports row no longer promises a balance sheet on the simple backend; payment-plan and reports skills document `--currency`, credit flags, and FY periods.
+
+### Changed
+- Repackaged: `finance-organizer-0.6.2.plugin`, `finance-organizer-brock-0.1.2.plugin` (0.6.1/0.1.1 packages removed).
+- NOTE for jbl-finance sync: `split_scan.py` changed (the --info example fix) — the byte-identical twin in jbl-finance must be re-synced before its `check_drift.sh` passes.
+
 ## [0.6.1 / finance-organizer-brock 0.1.1] — 2026-07-12
 
 Drift-fix release: back-ports the 2026-07-01 payment-plan hardening (which had landed only in the private variant) and closes the duplicate-claim gap in the generic claims tracker.

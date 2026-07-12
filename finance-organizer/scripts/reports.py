@@ -3,19 +3,33 @@
 
 Usage:
   reports.py --config .finance-organizer/config.yaml --set <set-id> \
-      --period <YYYY | YYYY-MM | YYYY-Qn> [--out report.md] [--csv <ledger.csv>]
+      --period <YYYY | YYYY-MM | YYYY-Qn | FYYYYY> [--out report.md] [--csv <ledger.csv>]
+
+--period FY2026 uses the set's fiscal_year_end from the config (e.g. FYE 08-31 ->
+2025-09-01..2026-08-31; FYE 12-31 is the same as --period 2026).
 
 Beancount backend: reads the set's ledger via the loader -> income statement (period
 flows) + balance sheet (as of period end, with earnings-to-date folded into equity so
 it balances). Simple backend: aggregates the set's CSV ledger by category for the
 period (income/cash summary; a full balance sheet needs the Beancount backend).
+Rows whose date or amount can't be parsed are skipped AND counted — the report says
+so. Amount parsing tolerates $/€/£, thousands separators, decimal commas
+("1.234,56"), and accounting negatives ("(45.00)").
 Operating currency comes from the config. Writes/prints Markdown.
 """
 import argparse, csv, os, sys, datetime, calendar
 
 
-def period_bounds(p):
+def period_bounds(p, fye="12-31"):
     p = p.strip().upper()
+    if p.startswith("FY") and p[2:].isdigit() and len(p) == 6:
+        y = int(p[2:])
+        fm, fd = (int(x) for x in (fye or "12-31").split("-"))
+        def fy_end(yy):  # clamp day-28+ FYEs to that month's real end (incl. Feb)
+            return datetime.date(yy, fm, calendar.monthrange(yy, fm)[1] if fd >= 28 else fd)
+        end = fy_end(y)
+        start = fy_end(y - 1) + datetime.timedelta(days=1)
+        return start, end
     if len(p) == 4 and p.isdigit():
         y = int(p); return datetime.date(y, 1, 1), datetime.date(y, 12, 31)
     if "-Q" in p:
@@ -25,7 +39,7 @@ def period_bounds(p):
     if len(p) == 7 and p[4] == "-":
         y = int(p[:4]); m = int(p[5:7])
         return datetime.date(y, m, 1), datetime.date(y, m, calendar.monthrange(y, m)[1])
-    raise SystemExit(f"bad --period: {p} (use YYYY, YYYY-MM, or YYYY-Qn)")
+    raise SystemExit(f"bad --period: {p} (use YYYY, YYYY-MM, YYYY-Qn, or FYYYYY)")
 
 
 def money(x):
@@ -33,8 +47,26 @@ def money(x):
 
 
 def num(x):
-    """Tolerate '1,200', '$45.00', blanks."""
-    return float(str(x).replace("$", "").replace(",", "").strip() or 0)
+    """Tolerate '$1,200', '1.234,56' (decimal comma), '(45.00)' (negative), blanks."""
+    s = str(x if x is not None else "").strip()
+    neg = s.startswith("(") and s.endswith(")")
+    if neg:
+        s = s[1:-1]
+    for ch in ("$", "€", "£", " ", " "):
+        s = s.replace(ch, "")
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        head, _, tail = s.rpartition(",")
+        if s.count(",") == 1 and len(tail) in (1, 2) and tail.isdigit():
+            s = head + "." + tail
+        else:
+            s = s.replace(",", "")
+    v = float(s or 0)
+    return -v if neg else v
 
 
 def beancount_report(ledger_main, start, end, cur):
@@ -93,25 +125,38 @@ def fmt_bs(bs_acc, earn, cur):
 
 
 def simple_report(csv_path, start, end, cur):
-    cats, accts = {}, {}
-    with open(csv_path, newline="") as f:
-        for r in csv.DictReader(f):
+    cats, accts, skipped = {}, {}, []
+    with open(csv_path, newline="", encoding="utf-8-sig") as f:
+        for lineno, r in enumerate(csv.DictReader(f), start=2):
             try:
                 dd = datetime.date.fromisoformat((r.get("date") or "").strip())
             except ValueError:
+                skipped.append((lineno, f"unparseable date {r.get('date')!r}"))
                 continue
             if not (start <= dd <= end):
                 continue
-            net = num(r.get("money_in")) - num(r.get("money_out"))
+            try:
+                net = num(r.get("money_in")) - num(r.get("money_out"))
+            except ValueError:
+                skipped.append((lineno, f"unparseable amount in={r.get('money_in')!r} out={r.get('money_out')!r}"))
+                continue
             cats[r.get("category") or "(uncategorized)"] = cats.get(r.get("category") or "(uncategorized)", 0.0) + net
             accts[r.get("account") or "(unknown)"] = accts.get(r.get("account") or "(unknown)", 0.0) + net
     inflow = sum(v for v in cats.values() if v > 0)
     outflow = sum(-v for v in cats.values() if v < 0)
     out = ["## Income / cash summary (simple ledger)", "", "**By category (net in - out)**"]
+    if skipped:
+        for lineno, why in skipped:
+            print(f"WARNING: skipped ledger line {lineno}: {why}", file=sys.stderr)
     out += [f"- {c}: {money(v)} {cur}" for c, v in sorted(cats.items(), key=lambda kv: -kv[1])]
     out += [f"- **Net: {money(inflow - outflow)} {cur}**  (in {money(inflow)} / out {money(outflow)})",
             "", "**By account (net movement in period)**"]
     out += [f"- {a}: {money(v)} {cur}" for a, v in sorted(accts.items())]
+    if skipped:
+        out += ["", f"**⚠ {len(skipped)} row(s) skipped (unparseable date/amount — totals exclude them):**"]
+        out += [f"- line {lineno}: {why}" for lineno, why in skipped[:10]]
+        if len(skipped) > 10:
+            out += [f"- … and {len(skipped) - 10} more (see stderr)"]
     out += ["", "_A full balance sheet needs opening balances — use the Beancount backend for that._"]
     return "\n".join(out)
 
@@ -136,7 +181,7 @@ def main():
     if a.setid not in sets:
         sys.exit(f"set '{a.setid}' not in config")
     s = sets[a.setid]
-    start, end = period_bounds(a.period)
+    start, end = period_bounds(a.period, s.get("fiscal_year_end") or "12-31")
     backend = cfg.get("ledger", {}).get("backend", "beancount")
     base = os.path.dirname(os.path.dirname(os.path.abspath(a.config)))  # working folder (config is in .finance-organizer/)
 

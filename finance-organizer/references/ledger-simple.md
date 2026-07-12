@@ -18,7 +18,7 @@ Optionally keep a second tab/file `balances.csv` (`account, as_of, statement_clo
 ## "Booking"
 
 - Append a categorized row per transaction. Reconcile monthly: the running total per account should match the statement close on `balances.csv`.
-- **Overlap:** when one set pays another's cost, categorize it as `Due to/from <other set>` rather than a normal expense/income — that mirrors the shareholder-loan idea without double-entry.
+- **Overlap:** when one set pays another's cost, categorize it as `Due to/from <other set>` rather than a normal expense/income — that mirrors the shareholder-loan idea (owner's draw, for a sole proprietor) without double-entry.
 - **Tax:** if registered, add a `tax_portion` note (or column) so totals can be split at filing time.
 
 ## Validation

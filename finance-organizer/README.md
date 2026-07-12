@@ -11,7 +11,7 @@ finance-onboard  ──writes──>  .finance-organizer/config.yaml   (the cont
         │
         ▼  every skill reads the config
 file-inbox → book-entries → (flag-expense)        ← core
-related-party · claims-helper · payment-plan · bill-reminders · brand-output   ← optional modules
+related-party · claims-helper · payment-plan · bill-reminders · sync-financials · brand-output   ← optional modules
 learn   ← invoked by any skill when something new should be remembered
 ```
 
@@ -23,7 +23,7 @@ learn   ← invoked by any skill when something new should be remembered
 | **file-inbox** | "clear my inbox", "file these" | Route each document to the right set of books, name per convention, dedup via the rename ledger, clear the inbox, hand off. |
 | **book-entries** | "book [month]", "do my entries", "reconcile" | Post ledger entries (Beancount or simple) per the config; validate; book when confident, flag when unsure. |
 | **flag-expense** | "flag that as…" | Annotate a transaction for later review without rebooking it. |
-| **reports** | "show my P&L", "balance sheet", "where did my money go" | Income statement + balance sheet + a plain-English summary from the ledger (Beancount or simple). |
+| **reports** | "show my P&L", "balance sheet", "where did my money go" | Income statement + balance sheet + a plain-English summary from the ledger (Beancount; the simple backend gives an income/cash summary — no balance sheet). Periods: year, month, quarter, or FY<year> (the set's fiscal year). |
 | **related-party** *(opt)* | related-company flows; "reimbursement owed" | Track inter-entity contributions and reimbursements; flag misdirected payments. |
 | **claims-helper** *(opt)* | a benefit-eligible bill; "add to my claim" | Maintain a per-period claims tracker/form (e.g. a health-spending account); carry forward each period. |
 | **payment-plan** *(opt)* | "build a payment plan" | Batch a one-off pile of invoices within a configurable daily transfer limit; save a plan; add calendar reminders. |

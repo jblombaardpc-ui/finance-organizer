@@ -15,7 +15,7 @@ Read `.finance-organizer/config.yaml` first (backend, currency, sets). If there'
 
 ## Procedure
 
-1. **Confirm the scope:** which set of books and which period (a month `YYYY-MM`, quarter `YYYY-Qn`, or year `YYYY`). Default to the most recent complete period if they don't say.
+1. **Confirm the scope:** which set of books and which period (a month `YYYY-MM`, quarter `YYYY-Qn`, calendar year `YYYY`, or fiscal year `FY<year>` — `FY2026` uses that set's `fiscal_year_end` from the config). Default to the most recent complete period if they don't say.
 2. **Generate** with `${CLAUDE_PLUGIN_ROOT}/scripts/reports.py --config .finance-organizer/config.yaml --set <id> --period <period> --out "<set folder>/Reports/<period> report.md"`. It produces an **income statement** and, on the Beancount backend, a **balance sheet** (earnings-to-date folded into equity so it balances). On the simple backend it produces an income/cash summary (a full balance sheet needs Beancount).
 3. **Add a plain-English summary** above the numbers: the few lines that matter — net income, biggest revenue/expense movements, anything unusual. Keep it honest and specific; don't invent figures, read them from the report.
 4. If `modules.brand_output` is on and the user wants it client-ready, hand the report to **brand-output** for styling.

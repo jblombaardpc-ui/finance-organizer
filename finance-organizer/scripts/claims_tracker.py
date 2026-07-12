@@ -6,25 +6,48 @@ Usage:
       --item "Patient|YYYY-MM-DD|Description|Amount|Y" [--item "..."] \
       [--admin-fee-pct 0.05] [--tax-on-fee-pct 0.05]
 
-Each --item is  Patient|ServiceDate|Description|Amount|Eligible(Y/N).
+Each --item is  Patient|ServiceDate|Description|Amount|Eligible(Y/N; default Y).
 Appends rows (creating the header if needed), then reports cumulative totals for the
 period: Total Claim (eligible only), admin fee, tax on fee, and Total Payable.
+The tracker is CSV — pass a .csv path (for the Brock .xlsx claim form use the
+finance-organizer-brock add-on instead).
 
 Duplicate guard: an item whose patient + service date + amount already appears in the
 tracker is skipped (printed as "SKIP duplicate"), so a re-processed receipt never
-claims twice.
+claims twice. Dates are validated and normalized to ISO before comparing, so
+"2026-5-1" and "2026-05-01" count as the same date. Amounts tolerate $/comma
+formatting; fees are rounded half-up to match spreadsheet ROUND() behaviour.
 """
-import argparse, csv, os, sys
+import argparse, csv, datetime, os, sys
+from decimal import Decimal, ROUND_HALF_UP
 
 HEADER = ["date", "patient", "description", "amount", "eligible", "notes"]
 
 
+def parse_amount(s):
+    """Parse '$1,234.56 ' etc. into a float (raises ValueError on garbage)."""
+    return float(str(s).replace("$", "").replace(",", "").strip())
+
+
+def norm_date(v):
+    """Normalize a YYYY-M-D-ish string to an ISO date string, or None."""
+    try:
+        y, m, d = (int(x) for x in str(v).strip()[:10].split("-"))
+        return datetime.date(y, m, d).isoformat()
+    except Exception:
+        return None
+
+
+def half_up(x):
+    return float(Decimal(str(x)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
 def dup_key(patient, sdate, amount):
     try:
-        amt = f"{float(str(amount).replace('$', '').replace(',', '').strip()):.2f}"
+        amt = f"{parse_amount(amount):.2f}"
     except (TypeError, ValueError):
         amt = str(amount).strip()
-    return (str(patient).strip().lower(), str(sdate).strip(), amt)
+    return (str(patient).strip().lower(), norm_date(sdate) or str(sdate).strip(), amt)
 
 
 def main():
@@ -35,10 +58,15 @@ def main():
     ap.add_argument("--tax-on-fee-pct", type=float, default=0.0, dest="tax")
     a = ap.parse_args()
 
+    if a.tracker.lower().endswith((".xls", ".xlsx")):
+        sys.exit("claims_tracker.py writes a CSV tracker — pass a .csv path. "
+                 "(For the Brock Health .xlsx claim form, use the finance-organizer-brock "
+                 "add-on's fill_brock_claim.py instead.)")
+
     # Existing rows (patient + date + amount) for the duplicate guard
     existing = set()
     if os.path.exists(a.tracker):
-        with open(a.tracker, newline="") as f:
+        with open(a.tracker, newline="", encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
                 existing.add(dup_key(row.get("patient", ""), row.get("date", ""),
                                      row.get("amount", "")))
@@ -55,23 +83,26 @@ def main():
                      "  '|' is the field separator — remove it from the description "
                      "(use a dash or 'and' instead).")
         patient, sdate, desc, amt = parts[0], parts[1], parts[2], parts[3]
-        elig = (parts[4] if len(parts) > 4 else "Y").upper()[:1]
+        iso = norm_date(sdate)
+        if not iso:
+            sys.exit(f"Bad date in --item (YYYY-MM-DD): {sdate}")
+        elig = (parts[4].upper()[:1] if len(parts) > 4 and parts[4].strip() else "Y")
         try:
-            amt = float(str(amt).replace("$", "").replace(",", "").strip())
+            amt = parse_amount(amt)
         except ValueError:
             sys.exit(f"Bad amount in --item: {parts[3]}")
-        key = dup_key(patient, sdate, amt)
+        key = dup_key(patient, iso, amt)
         if key in existing:
-            print(f"SKIP duplicate: {patient} | {sdate} | {amt:.2f} — already in the tracker")
+            print(f"SKIP duplicate: {patient} | {iso} | {amt:.2f} — already in the tracker")
             skipped += 1
             continue
         existing.add(key)
-        rows.append([sdate, patient, desc, f"{amt:.2f}", elig, ""])
+        rows.append([iso, patient, desc, f"{amt:.2f}", elig, ""])
 
     d = os.path.dirname(a.tracker)
     if d:
         os.makedirs(d, exist_ok=True)
-    need_header = not os.path.exists(a.tracker)
+    need_header = not os.path.exists(a.tracker) or os.path.getsize(a.tracker) == 0
     with open(a.tracker, "a", newline="") as f:
         w = csv.writer(f)
         if need_header:
@@ -82,24 +113,29 @@ def main():
     # cumulative totals over eligible rows
     total = 0.0
     excluded = 0.0
-    with open(a.tracker, newline="") as f:
+    unparsed = 0
+    with open(a.tracker, newline="", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             try:
-                amt = float(row["amount"])
-            except (ValueError, KeyError):
+                amt = parse_amount(row["amount"])
+            except (ValueError, KeyError, TypeError):
+                unparsed += 1
                 continue
-            if row.get("eligible", "Y").upper().startswith("Y"):
+            # blank eligible flag defaults to Y (eligible), matching the --item default
+            if (row.get("eligible") or "").strip().upper()[:1] in ("", "Y"):
                 total += amt
             else:
                 excluded += amt
-    fee = round(total * a.admin, 2)
-    tax = round(fee * a.tax, 2)
-    payable = round(total + fee + tax, 2)
+    fee = half_up(total * a.admin)
+    tax = half_up(fee * a.tax)
+    payable = half_up(total + fee + tax)
     print(f"tracker: {os.path.basename(a.tracker)} (+{len(rows)} line(s)"
           + (f", {skipped} duplicate(s) skipped" if skipped else "") + ")")
     print(f"Total Claim (eligible): {total:.2f} | Admin fee: {fee:.2f} | Tax on fee: {tax:.2f} | Total Payable: {payable:.2f}")
     if excluded:
         print(f"(excluded as ineligible: {excluded:.2f})")
+    if unparsed:
+        print(f"WARNING: {unparsed} tracker row(s) had an unparseable amount and are NOT in the totals — fix them.")
 
 
 if __name__ == "__main__":
