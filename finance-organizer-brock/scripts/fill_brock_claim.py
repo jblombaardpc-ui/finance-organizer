@@ -59,7 +59,7 @@ def main():
     try:
         import openpyxl
     except ImportError:
-        sys.exit("openpyxl is required: pip install openpyxl")
+        sys.exit("openpyxl is required: pip install openpyxl --break-system-packages")
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--form", help="Existing working .xlsx claim form to append to")

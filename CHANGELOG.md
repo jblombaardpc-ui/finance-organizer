@@ -3,6 +3,19 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.6.1 / finance-organizer-brock 0.1.1] — 2026-07-12
+
+Drift-fix release: back-ports the 2026-07-01 payment-plan hardening (which had landed only in the private variant) and closes the duplicate-claim gap in the generic claims tracker.
+
+### Fixed
+- `build_payment_plan.py`: invoices with a **missing/empty date now sort LAST** and are flagged "no date — verify" (in the table, a warnings section, and on stderr) — previously an empty date sorted *first*, silently scheduling an unverified invoice on day 1. All money math moved from binary floats to **integer cents** (`Decimal`-parsed, `$`/comma-tolerant), so a day can no longer be mis-packed by a float epsilon. Added an explicit end-of-plan **over-limit warning block** listing any single invoice above the daily limit (it cannot be sent as one transfer). `--limit`/`--currency`/`--skip-weekends` behaviour unchanged.
+- `claims_tracker.py`: **duplicate guard** — an item whose patient + service date + amount already appears in the tracker is skipped (`SKIP duplicate`), so a re-processed receipt can never claim twice (matching the guard the Brock add-on and form filler already had). Amounts now tolerate `$`/comma formatting. The summary line reports lines actually added + duplicates skipped.
+- `finance-organizer-brock/scripts/fill_brock_claim.py`: the openpyxl install hint now includes `--break-system-packages` (matching every other script's error message).
+
+### Changed
+- `skills/claims-helper/SKILL.md`: documents the duplicate rail and the duplicates-skipped reporting.
+- Repackaged plugin files: `finance-organizer-0.6.1.plugin`, `finance-organizer-brock-0.1.1.plugin` (old 0.6.0 / 0.1.0 packages removed); README references updated.
+
 ## [finance-organizer-brock 0.1.0] — 2026-07-03
 
 First release of the **finance-organizer-brock** add-on plugin (new sibling plugin in this marketplace; requires the core finance-organizer plugin).
