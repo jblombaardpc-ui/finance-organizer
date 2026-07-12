@@ -206,7 +206,24 @@ def test_split_scan_hint():
     ok("split_scan: small-PDF hint safe")
 
 
+def preflight():
+    """One clear message for missing deps instead of N confusing test failures."""
+    missing = []
+    for mod, pkg in [("yaml", "pyyaml"), ("openpyxl", "openpyxl"), ("beancount", "beancount")]:
+        try:
+            __import__(mod)
+        except ImportError:
+            missing.append(pkg)
+    if missing:
+        print("MISSING DEPENDENCIES: " + ", ".join(missing))
+        print("Install them first:")
+        print(f"  {sys.executable} -m pip install " + " ".join(missing) + " --break-system-packages")
+        print("(drop --break-system-packages if your pip doesn't recognise it)")
+        sys.exit(2)
+
+
 if __name__ == "__main__":
+    preflight()
     TMP = tempfile.mkdtemp(prefix="fo-tests-")
     try:
         fails = 0
