@@ -3,6 +3,36 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.6.3 / finance-organizer-brock 0.1.3] — 2026-07-12
+
+Second same-day audit-fix release: a fresh 4-lens audit of v0.6.2 (fresh-eyes script testing, hostile review of the v0.6.2 diff itself, docs consistency, German-freelancer first-run simulation) found the v0.6.2 money-parsing fix stopped one directory short, plus boundary bugs in the new code.
+
+### Fixed — silent wrong money (HIGH)
+- **The claims scripts now parse locale money too.** `claims_tracker.py` and the Brock filler still had the old anglo-only `parse_amount`, so `"119,00"` was stored as **11900** and `"1.234,56"` as **1.23** — on the official Brock form and in the generic tracker. There is now ONE `clean_money` (byte-identical in all four scripts) handling $/EUR/GBP, NBSP/space grouping, decimal commas, and accounting negatives.
+- **Ambiguous formats abort loudly instead of guessing:** dot-grouped `"4.500"` (thousands or 3 decimals?) and bad grouping like `"1,2345"` now raise instead of silently parsing 1000x off.
+- **Unquoted decimal-comma CSV amounts are caught:** a row with more fields than the header (the `4.500,00`-split-by-the-CSV-parser trap) aborts `build_payment_plan.py` with a quote-your-amounts message and is counted+reported by `reports.py` instead of silently corrupting figures.
+
+### Fixed — new-code boundary bugs from v0.6.2 (MED)
+- The two "identical" money parsers had already diverged at birth: `reports.py` stripped a duplicated plain space instead of the intended NBSP (invisible-character typo) and sign-flipped `"(-45.00)"` to +45. Both gone — the shared `clean_money` uses explicit `\u00a0` escapes.
+- Fee rounding multiplied floats before Decimal, so exact half-cents still rounded down vs the Brock form's Excel `ROUND()` (2.30 → fee 0.11 vs the form's 0.12). Products are now computed in Decimal end-to-end (tracker + Brock filler).
+- The FY-end clamp applied to ANY day-28+ fiscal year end, silently moving an 04-28 FYE to Apr 30. Now the day is exact, clamped down only when the month is shorter (write `02-29` for a last-day-of-February FYE).
+- `build_payment_plan.py` sorted dates as raw strings, so `2026-5-2` packed after `2026-12-01`; dates are ISO-normalized for sorting.
+- Appending to a hand-edited CSV lacking a final newline merged the new row into the previous one (claims tracker AND rename ledger — the merged claim vanished from totals and dedup reported NEW). Both scripts now ensure a trailing newline before appending.
+
+### Fixed — rough edges (LOW)
+- Onboarding's account-role question (and EXPLAINER's) now includes `loan` / `mortgage`, so the v0.6.2 liability scaffolding is reachable via the documented flow.
+- EXPLAINER no longer promises a balance sheet on the simple backend (two spots).
+- `reports.py --period 2026-13` exits cleanly instead of a traceback; quarter validated 1-4.
+- `split_scan.py --info` no longer crashes on a zero-page PDF.
+- `init_beancount.py` transliterates accents (Geschäftskonto → `Geschaftskonto`, ß → ss) instead of splitting account names at every umlaut.
+- `config-schema.md` claims block points at the add-on keys (plan_account/company_name/contact_email); `ledger-simple.md` + payment-plan skill document the quote-your-decimal-commas rule; claims-helper wording matches the new parser.
+
+### Known limitation (documented, not fixed)
+- Report/plan outputs render numbers in English format (`1,234.56`) regardless of locale; noted in `ledger-simple.md`.
+
+### Changed
+- Repackaged: `finance-organizer-0.6.3.plugin`, `finance-organizer-brock-0.1.3.plugin` (0.6.2/0.1.2 removed).
+
 ## [0.6.2 / finance-organizer-brock 0.1.2] — 2026-07-12
 
 Audit-fix release for the 2026-07-12 from-scratch audit (three independent audit passes with live adversarial testing). Theme: messy real-world input now fails **loudly** instead of producing silently wrong numbers.

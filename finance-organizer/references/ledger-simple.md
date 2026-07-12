@@ -15,6 +15,12 @@ One file per set: `<set folder>/Ledger/<set-id>-ledger.csv` (plain CSV — the r
 
 Optionally keep a second tab/file `balances.csv` (`account, as_of, statement_close`) to reconcile against statements.
 
+## Number & file formats (read this if your locale uses decimal commas)
+
+- The ledger is a **comma-delimited** CSV. If your amounts use **decimal commas** (`1.234,56` — German/French/etc. locales), the amount fields MUST be quoted (`"1.234,56"`) or written in plain digits (`1234.56`) — an unquoted decimal comma splits the row and the reports script will skip it (with a warning).
+- Semicolon-delimited bank exports are NOT this ledger's format — convert them (or re-export comma-delimited + quoted) before appending.
+- Reports render totals in English number format (`1,234.56`) regardless of locale.
+
 ## "Booking"
 
 - Append a categorized row per transaction. Reconcile monthly: the running total per account should match the statement close on `balances.csv`.

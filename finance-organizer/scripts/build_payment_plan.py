@@ -24,7 +24,7 @@ All money math is done in integer cents. Amount parsing handles $/€/£ symbols
 thousands separators, decimal commas ("1.234,56"), and accounting negatives
 ("(45.00)"); an unparseable amount aborts with an error rather than guessing.
 """
-import argparse, csv, json, os, datetime, sys
+import argparse, csv, json, os, datetime, re, sys
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
 
@@ -37,38 +37,59 @@ def load(path):
 
 
 def clean_money(x):
-    """Normalize a money string: symbols, thousands separators, decimal commas,
-    accounting parentheses. Returns a plain Decimal-parseable string."""
+    """Normalize a money string: $/€/£ symbols, NBSP/space grouping, thousands
+    separators, decimal commas ("1.234,56"), accounting negatives ("(45.00)").
+    Raises ValueError on ambiguous/garbled formats (e.g. dot-grouped "4.500" or
+    bad grouping "1,2345") instead of silently guessing a wrong magnitude."""
     s = str(x if x is not None else "").strip()
     neg = s.startswith("(") and s.endswith(")")
     if neg:
-        s = s[1:-1]
-    for ch in ("$", "€", "£", " ", " "):
+        s = s[1:-1].strip()
+    for ch in ("$", "\u20ac", "\u00a3", "\u00a0", " "):
         s = s.replace(ch, "")
     if "," in s and "." in s:
         if s.rfind(",") > s.rfind("."):   # 1.234,56 — comma is the decimal point
             s = s.replace(".", "").replace(",", ".")
         else:                              # 1,234.56 — comma is thousands
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
             s = s.replace(",", "")
     elif "," in s:
         head, _, tail = s.rpartition(",")
         if s.count(",") == 1 and len(tail) in (1, 2) and tail.isdigit():
             s = head + "." + tail          # 1234,56 — decimal comma
         else:
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
             s = s.replace(",", "")         # 1,234 / 1,234,567 — thousands
-    if neg and s and not s.startswith("-"):
+    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+        raise ValueError(f"ambiguous amount {x!r} — dot-grouped thousands or a 3-decimal value? "
+                         "Quote/reformat it (e.g. 4500.00 or \"4.500,00\")")
+    if neg:
+        if s.startswith("-"):
+            s = s[1:]
         s = "-" + s
     return s
 
 
 def cents(x, what=""):
     """Parse a money value into integer cents; abort loudly on garbage."""
-    s = clean_money(x) or "0"
     try:
+        s = clean_money(x) or "0"
         return int((Decimal(s) * 100).to_integral_value(rounding=ROUND_HALF_UP))
-    except InvalidOperation:
+    except (InvalidOperation, ValueError) as e:
         sys.exit(f"ERROR: unparseable amount {x!r}" + (f" for {what}" if what else "")
-                 + " — fix the invoice data (expected e.g. 1234.56, $1,234.56, 1.234,56 or (45.00)).")
+                 + f" — {e if isinstance(e, ValueError) else 'fix the invoice data'} "
+                 + "(expected e.g. 1234.56, $1,234.56, 1.234,56 or (45.00)).")
+
+
+def norm_date_key(s):
+    """ISO-normalized date for SORTING (2026-5-2 == 2026-05-02); None if unparseable."""
+    try:
+        y, m, d = (int(x) for x in str(s).strip()[:10].split("-"))
+        return datetime.date(y, m, d).isoformat()
+    except Exception:
+        return None
 
 
 def money(c):
@@ -93,13 +114,18 @@ def main():
     inv = load(a.invoices)
     if not inv:
         sys.exit("no invoices found in " + a.invoices)
+    if any(None in r for r in inv if isinstance(r, dict)):
+        sys.exit("ERROR: some CSV rows have more fields than the header — usually an UNQUOTED "
+                 "decimal-comma amount (e.g. 4.500,00) split by the comma. Quote the amount "
+                 'fields ("4.500,00") or use plain digits (4500.00), then re-run.')
     for r in inv:
         r["no_amount"] = not str(r.get("amount") if r.get("amount") is not None else "").strip()
         r["amount_c"] = cents(r.get("amount"), f"invoice {r.get('invoice', '?')}")
         r["gst_c"] = cents(r.get("gst"), f"invoice {r.get('invoice', '?')} gst") if r.get("gst") else 0
-    # oldest first; invoices with a missing/empty date sort LAST (flagged below)
+    # oldest first (dates ISO-normalized for sorting, so 2026-5-2 packs in May, not
+    # after December); invoices with a missing/empty date sort LAST (flagged below)
     inv.sort(key=lambda r: (not (r.get("date") or "").strip(),
-                            (r.get("date") or "").strip(),
+                            norm_date_key(r.get("date")) or (r.get("date") or "").strip(),
                             str(r.get("invoice", ""))))
 
     # Greedy packing. The limit check counts only OUTBOUND (positive) cents, so a

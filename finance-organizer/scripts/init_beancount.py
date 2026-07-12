@@ -6,14 +6,19 @@ Usage: init_beancount.py --config <config.yaml> --set <set-id> --out <ledger dir
 Writes main.beancount, accounts.beancount, opening.beancount. Run `bean-check
 <out>/main.beancount` afterward (it should pass with zero transactions).
 """
-import argparse, os, re, sys
+import argparse, os, re, sys, unicodedata
 
 ROOTS = {"Assets", "Liabilities", "Equity", "Income", "Expenses"}
 
 
 def tok(s):
-    """A valid Beancount sub-account token: TitleCase, alphanumerics only."""
-    parts = re.findall(r"[A-Za-z0-9]+", s or "")
+    """A valid Beancount sub-account token: TitleCase, ASCII alphanumerics.
+    Accented letters transliterate (Geschaeftskonto stays one word) instead of
+    splitting the name at every umlaut."""
+    s = (s or "").replace("\u00df", "ss")   # sharp s
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    parts = re.findall(r"[A-Za-z0-9]+", s)
     if not parts:
         return "X"
     t = "".join(p[:1].upper() + p[1:] for p in parts)

@@ -23,7 +23,7 @@ rows 8-37 is skipped (printed as "SKIP duplicate"), so a re-processed receipt ne
 claims twice. If items don't fit in the remaining rows, the script warns loudly and
 exits nonzero — start a continuation form.
 """
-import argparse, os, sys, subprocess, datetime, shutil
+import argparse, os, re, sys, subprocess, datetime, shutil
 from decimal import Decimal, ROUND_HALF_UP
 
 CUR = "_(\\$* #,##0.00_);_(\\$* \\(#,##0.00\\);_(\\$* \\-??_);_(@_)"
@@ -34,9 +34,48 @@ def half_up(x):
     return float(Decimal(str(x)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
+def clean_money(x):
+    """Normalize a money string: $/€/£ symbols, NBSP/space grouping, thousands
+    separators, decimal commas ("1.234,56"), accounting negatives ("(45.00)").
+    Raises ValueError on ambiguous/garbled formats (e.g. dot-grouped "4.500" or
+    bad grouping "1,2345") instead of silently guessing a wrong magnitude."""
+    s = str(x if x is not None else "").strip()
+    neg = s.startswith("(") and s.endswith(")")
+    if neg:
+        s = s[1:-1].strip()
+    for ch in ("$", "\u20ac", "\u00a3", "\u00a0", " "):
+        s = s.replace(ch, "")
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):   # 1.234,56 — comma is the decimal point
+            s = s.replace(".", "").replace(",", ".")
+        else:                              # 1,234.56 — comma is thousands
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
+            s = s.replace(",", "")
+    elif "," in s:
+        head, _, tail = s.rpartition(",")
+        if s.count(",") == 1 and len(tail) in (1, 2) and tail.isdigit():
+            s = head + "." + tail          # 1234,56 — decimal comma
+        else:
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
+            s = s.replace(",", "")         # 1,234 / 1,234,567 — thousands
+    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+        raise ValueError(f"ambiguous amount {x!r} — dot-grouped thousands or a 3-decimal value? "
+                         "Quote/reformat it (e.g. 4500.00 or \"4.500,00\")")
+    if neg:
+        if s.startswith("-"):
+            s = s[1:]
+        s = "-" + s
+    return s
+
+
 def parse_amount(s):
-    """Parse '$1,234.56 ' etc. into a float."""
-    return float(str(s).replace("$", "").replace(",", "").strip())
+    """Parse money into a float via clean_money; ValueError on garbage/empty."""
+    v = clean_money(s)
+    if v == "":
+        raise ValueError("empty amount")
+    return float(v)
 
 
 def norm_date(v):
@@ -160,8 +199,9 @@ def main():
         if isinstance(v, (int, float)):
             amts.append(float(v))
     A = half_up(sum(amts))
-    B = half_up(A * 0.05)
-    C = half_up(B * 0.05)
+    # products in Decimal so exact half-cents round like the form's Excel ROUND()
+    B = float((Decimal(f"{A:.2f}") * Decimal("0.05")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    C = float((Decimal(f"{B:.2f}") * Decimal("0.05")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     T = half_up(A + B + C)
     print(f"added {added} line(s) to {os.path.basename(form)}")
     print(f"Total Claim (A): {A:.2f} | Admin 5% (B): {B:.2f} | GST (C): {C:.2f} | Total Fee Payable: {T:.2f}")

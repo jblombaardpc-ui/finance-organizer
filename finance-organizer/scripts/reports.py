@@ -17,7 +17,7 @@ so. Amount parsing tolerates $/€/£, thousands separators, decimal commas
 ("1.234,56"), and accounting negatives ("(45.00)").
 Operating currency comes from the config. Writes/prints Markdown.
 """
-import argparse, csv, os, sys, datetime, calendar
+import argparse, csv, os, re, sys, datetime, calendar
 
 
 def period_bounds(p, fye="12-31"):
@@ -25,8 +25,9 @@ def period_bounds(p, fye="12-31"):
     if p.startswith("FY") and p[2:].isdigit() and len(p) == 6:
         y = int(p[2:])
         fm, fd = (int(x) for x in (fye or "12-31").split("-"))
-        def fy_end(yy):  # clamp day-28+ FYEs to that month's real end (incl. Feb)
-            return datetime.date(yy, fm, calendar.monthrange(yy, fm)[1] if fd >= 28 else fd)
+        def fy_end(yy):  # exact FYE day, clamped DOWN when the month is shorter
+            # (write 02-29 for a last-day-of-February FYE; non-leap years use 02-28)
+            return datetime.date(yy, fm, min(fd, calendar.monthrange(yy, fm)[1]))
         end = fy_end(y)
         start = fy_end(y - 1) + datetime.timedelta(days=1)
         return start, end
@@ -34,10 +35,14 @@ def period_bounds(p, fye="12-31"):
         y = int(p); return datetime.date(y, 1, 1), datetime.date(y, 12, 31)
     if "-Q" in p:
         ys, qs = p.split("-Q"); y = int(ys); q = int(qs)
+        if not 1 <= q <= 4:
+            raise SystemExit(f"bad --period: {p} (quarter must be 1-4)")
         m0 = (q - 1) * 3 + 1; m1 = m0 + 2
         return datetime.date(y, m0, 1), datetime.date(y, m1, calendar.monthrange(y, m1)[1])
     if len(p) == 7 and p[4] == "-":
         y = int(p[:4]); m = int(p[5:7])
+        if not 1 <= m <= 12:
+            raise SystemExit(f"bad --period: {p} (month must be 01-12)")
         return datetime.date(y, m, 1), datetime.date(y, m, calendar.monthrange(y, m)[1])
     raise SystemExit(f"bad --period: {p} (use YYYY, YYYY-MM, YYYY-Qn, or FYYYYY)")
 
@@ -46,27 +51,45 @@ def money(x):
     return f"{float(x):,.2f}"
 
 
-def num(x):
-    """Tolerate '$1,200', '1.234,56' (decimal comma), '(45.00)' (negative), blanks."""
+def clean_money(x):
+    """Normalize a money string: $/€/£ symbols, NBSP/space grouping, thousands
+    separators, decimal commas ("1.234,56"), accounting negatives ("(45.00)").
+    Raises ValueError on ambiguous/garbled formats (e.g. dot-grouped "4.500" or
+    bad grouping "1,2345") instead of silently guessing a wrong magnitude."""
     s = str(x if x is not None else "").strip()
     neg = s.startswith("(") and s.endswith(")")
     if neg:
-        s = s[1:-1]
-    for ch in ("$", "€", "£", " ", " "):
+        s = s[1:-1].strip()
+    for ch in ("$", "\u20ac", "\u00a3", "\u00a0", " "):
         s = s.replace(ch, "")
     if "," in s and "." in s:
-        if s.rfind(",") > s.rfind("."):
+        if s.rfind(",") > s.rfind("."):   # 1.234,56 — comma is the decimal point
             s = s.replace(".", "").replace(",", ".")
-        else:
+        else:                              # 1,234.56 — comma is thousands
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
             s = s.replace(",", "")
     elif "," in s:
         head, _, tail = s.rpartition(",")
         if s.count(",") == 1 and len(tail) in (1, 2) and tail.isdigit():
-            s = head + "." + tail
+            s = head + "." + tail          # 1234,56 — decimal comma
         else:
-            s = s.replace(",", "")
-    v = float(s or 0)
-    return -v if neg else v
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
+            s = s.replace(",", "")         # 1,234 / 1,234,567 — thousands
+    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+        raise ValueError(f"ambiguous amount {x!r} — dot-grouped thousands or a 3-decimal value? "
+                         "Quote/reformat it (e.g. 4500.00 or \"4.500,00\")")
+    if neg:
+        if s.startswith("-"):
+            s = s[1:]
+        s = "-" + s
+    return s
+
+
+def num(x):
+    """Money → float via clean_money; raises ValueError on garbage (caller skips+warns)."""
+    return float(clean_money(x) or 0)
 
 
 def beancount_report(ledger_main, start, end, cur):
@@ -128,6 +151,9 @@ def simple_report(csv_path, start, end, cur):
     cats, accts, skipped = {}, {}, []
     with open(csv_path, newline="", encoding="utf-8-sig") as f:
         for lineno, r in enumerate(csv.DictReader(f), start=2):
+            if None in r:
+                skipped.append((lineno, "extra columns — unquoted decimal-comma amount? quote it"))
+                continue
             try:
                 dd = datetime.date.fromisoformat((r.get("date") or "").strip())
             except ValueError:

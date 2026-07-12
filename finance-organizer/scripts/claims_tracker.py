@@ -15,18 +15,67 @@ finance-organizer-brock add-on instead).
 Duplicate guard: an item whose patient + service date + amount already appears in the
 tracker is skipped (printed as "SKIP duplicate"), so a re-processed receipt never
 claims twice. Dates are validated and normalized to ISO before comparing, so
-"2026-5-1" and "2026-05-01" count as the same date. Amounts tolerate $/comma
-formatting; fees are rounded half-up to match spreadsheet ROUND() behaviour.
+"2026-5-1" and "2026-05-01" count as the same date. Amounts tolerate $/EUR/GBP symbols, thousands
+separators, and decimal commas ("1.234,56") — ambiguous formats abort loudly; fees are rounded half-up to match spreadsheet ROUND() behaviour.
 """
-import argparse, csv, datetime, os, sys
+import argparse, csv, datetime, os, re, sys
 from decimal import Decimal, ROUND_HALF_UP
 
 HEADER = ["date", "patient", "description", "amount", "eligible", "notes"]
 
 
+def clean_money(x):
+    """Normalize a money string: $/€/£ symbols, NBSP/space grouping, thousands
+    separators, decimal commas ("1.234,56"), accounting negatives ("(45.00)").
+    Raises ValueError on ambiguous/garbled formats (e.g. dot-grouped "4.500" or
+    bad grouping "1,2345") instead of silently guessing a wrong magnitude."""
+    s = str(x if x is not None else "").strip()
+    neg = s.startswith("(") and s.endswith(")")
+    if neg:
+        s = s[1:-1].strip()
+    for ch in ("$", "\u20ac", "\u00a3", "\u00a0", " "):
+        s = s.replace(ch, "")
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):   # 1.234,56 — comma is the decimal point
+            s = s.replace(".", "").replace(",", ".")
+        else:                              # 1,234.56 — comma is thousands
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
+            s = s.replace(",", "")
+    elif "," in s:
+        head, _, tail = s.rpartition(",")
+        if s.count(",") == 1 and len(tail) in (1, 2) and tail.isdigit():
+            s = head + "." + tail          # 1234,56 — decimal comma
+        else:
+            if not re.fullmatch(r"-?\d{1,3}(,\d{3})+", s):
+                raise ValueError(f"ambiguous amount {x!r} — bad thousands grouping; reformat it")
+            s = s.replace(",", "")         # 1,234 / 1,234,567 — thousands
+    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+        raise ValueError(f"ambiguous amount {x!r} — dot-grouped thousands or a 3-decimal value? "
+                         "Quote/reformat it (e.g. 4500.00 or \"4.500,00\")")
+    if neg:
+        if s.startswith("-"):
+            s = s[1:]
+        s = "-" + s
+    return s
+
+
 def parse_amount(s):
-    """Parse '$1,234.56 ' etc. into a float (raises ValueError on garbage)."""
-    return float(str(s).replace("$", "").replace(",", "").strip())
+    """Parse money into a float via clean_money; ValueError on garbage/empty."""
+    v = clean_money(s)
+    if v == "":
+        raise ValueError("empty amount")
+    return float(v)
+
+
+def ensure_trailing_newline(path):
+    """A hand-edited CSV may lack a final newline; appending would merge rows."""
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        with open(path, "rb") as f:
+            f.seek(-1, 2)
+            if f.read(1) not in (b"\n", b"\r"):
+                with open(path, "a") as g:
+                    g.write("\n")
 
 
 def norm_date(v):
@@ -103,6 +152,7 @@ def main():
     if d:
         os.makedirs(d, exist_ok=True)
     need_header = not os.path.exists(a.tracker) or os.path.getsize(a.tracker) == 0
+    ensure_trailing_newline(a.tracker)
     with open(a.tracker, "a", newline="") as f:
         w = csv.writer(f)
         if need_header:
@@ -126,8 +176,11 @@ def main():
                 total += amt
             else:
                 excluded += amt
-    fee = half_up(total * a.admin)
-    tax = half_up(fee * a.tax)
+    # products computed in Decimal so exact half-cents round like Excel ROUND()
+    fee = float((Decimal(f"{total:.2f}") * Decimal(str(a.admin)))
+                .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    tax = float((Decimal(f"{fee:.2f}") * Decimal(str(a.tax)))
+                .quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     payable = half_up(total + fee + tax)
     print(f"tracker: {os.path.basename(a.tracker)} (+{len(rows)} line(s)"
           + (f", {skipped} duplicate(s) skipped" if skipped else "") + ")")

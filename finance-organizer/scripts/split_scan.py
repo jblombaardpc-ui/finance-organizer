@@ -128,7 +128,7 @@ def main():
         print()
         print("NEXT: pages where the vendor / date / invoice number changes start a new")
         print("document. Re-run with --ranges to cut, e.g.:")
-        example = f"1-2,3,4-{n}" if n >= 4 else {3: "1-2,3", 2: "1,2", 1: "1"}[n]
+        example = f"1-2,3,4-{n}" if n >= 4 else {3: "1-2,3", 2: "1,2"}.get(n, "1")
         print(f'  split_scan.py --file "{a.file}" --ranges "{example}" --out-dir "<dir>"')
         return
 

@@ -51,6 +51,13 @@ def main():
     d = os.path.dirname(a.ledger)
     if d:
         os.makedirs(d, exist_ok=True)
+    # a hand-edited ledger may lack a final newline; appending would merge rows
+    if os.path.exists(a.ledger) and os.path.getsize(a.ledger) > 0:
+        with open(a.ledger, "rb") as g:
+            g.seek(-1, 2)
+            if g.read(1) not in (b"\n", b"\r"):
+                with open(a.ledger, "a") as g2:
+                    g2.write("\n")
     with open(a.ledger, "a", newline="") as f:
         w = csv.writer(f)
         if need_header:

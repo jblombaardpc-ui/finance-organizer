@@ -69,7 +69,7 @@ flowchart TD
 What it captures (mapped to the config):
 
 - **Sets of books** — one *business* set per company, one *personal* set per tracked household member, each with a fiscal year-end.
-- **Account map** — each account's last 4 digits (never the full number), a friendly name, which set it belongs to, and its role (operating / savings / card / line-of-credit / tax).
+- **Account map** — each account's last 4 digits (never the full number), a friendly name, which set it belongs to, and its role (operating / savings / card / line-of-credit / loan / mortgage / tax).
 - **Overlap** — the accounts used when business pays a personal cost or vice-versa (tracked as an owner loan, not an expense).
 - **Locality & tax** — country, region, currency, and tax registrations (rate + filing cadence). It records what you tell it and flags anything to confirm with your accountant rather than asserting tax law.
 - **Ledger backend** — Beancount (recommended; plain-text and auditable) or a simple spreadsheet/CSV ledger for non-technical users.
@@ -87,7 +87,7 @@ On a return visit it never re-interviews — it loads your config, shows the pro
 | **file-inbox** | "clear my inbox", "file these" | Routes each document to the right set of books, names it by the convention, de-duplicates via a rename ledger, files it, and hands eligible items to other skills. |
 | **book-entries** | "book last month", "do my entries", "reconcile" | Posts ledger entries (Beancount or simple) per your config, validates them, books when confident, and flags when unsure. |
 | **flag-expense** | "flag that as a business expense" | Annotates a transaction for later review **without** rebooking it — flag, don't guess. |
-| **reports** | "show my P&L", "balance sheet", "where did my money go?" | Produces an income statement, balance sheet, and a plain-English summary from the ledger. |
+| **reports** | "show my P&L", "balance sheet", "where did my money go?" | Produces an income statement, a plain-English summary, and (Beancount backend) a balance sheet from the ledger. |
 | **related-party** *(opt)* | "reimbursement owed", "we paid X's bill" | Tracks contributions and reimbursements between your entities; flags misdirected payments. |
 | **claims-helper** *(opt)* | "add this to my claim" | Maintains a per-period claims tracker/form (e.g. a health-spending account) and carries it forward each period. |
 | **payment-plan** *(opt)* | "build a payment plan" | Batches invoices within a configurable daily transfer limit, saves a plan, and adds calendar reminders. |
@@ -153,7 +153,7 @@ These use a made-up sole proprietor, "Alex", who runs one consulting company plu
 ### Example D — Reports
 > **You:** show my P&L for Q1
 >
-> **Assistant:** *(income statement + balance sheet + a plain-English summary: revenue, top expense categories, and what changed vs last quarter.)*
+> **Assistant:** *(income statement + a plain-English summary — plus a balance sheet on the Beancount backend: revenue, top expense categories, and what changed vs last quarter.)*
 
 ### Example E — An optional module (related-party)
 > **You:** I paid the other company's hosting bill from my personal card — log that
@@ -284,7 +284,7 @@ The marketplace also carries optional add-ons that extend the core plugin for a 
 Friends can install in either of two ways:
 
 1. **Marketplace (recommended):** Settings → Capabilities → Plugins → add marketplace → from repository, then enable `finance-organizer`. Updates flow through git.
-2. **`.plugin` file:** install the packaged `finance-organizer-0.6.2.plugin` (at the repo root) directly.
+2. **`.plugin` file:** install the packaged `finance-organizer-0.6.3.plugin` (at the repo root) directly.
 
 Then they just say **"set up my finances"** and the onboarding takes it from there.
 
