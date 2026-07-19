@@ -10,7 +10,7 @@ finance-onboard  ──writes──>  .finance-organizer/config.yaml   (the cont
                               .finance-organizer/brand.md       (branding)
         │
         ▼  every skill reads the config
-file-inbox → book-entries → (flag-expense)        ← core
+file-inbox → book-entries → reports · dashboard · (flag-expense)        ← core
 related-party · claims-helper · payment-plan · bill-reminders · sync-financials · brand-output   ← optional modules
 learn   ← invoked by any skill when something new should be remembered
 ```
@@ -24,6 +24,7 @@ learn   ← invoked by any skill when something new should be remembered
 | **book-entries** | "book [month]", "do my entries", "reconcile" | Post ledger entries (Beancount or simple) per the config; validate; book when confident, flag when unsure. |
 | **flag-expense** | "flag that as…" | Annotate a transaction for later review without rebooking it. |
 | **reports** | "show my P&L", "balance sheet", "where did my money go" | Income statement + balance sheet + a plain-English summary from the ledger (Beancount; the simple backend gives an income/cash summary — no balance sheet). Periods: year, month, quarter, or FY<year> (the set's fiscal year). |
+| **dashboard** | "build my dashboard", "refresh the dashboard", "overview page" | One-page offline HTML dashboard across the sets of books — per-set KPI cards, monthly income vs expenses, income/expense breakdowns, balances; payments-due and related-party sections when those modules are on. Read-only; regenerate on demand or on a schedule. |
 | **related-party** *(opt)* | related-company flows; "reimbursement owed" | Track inter-entity contributions and reimbursements; flag misdirected payments. |
 | **claims-helper** *(opt)* | a benefit-eligible bill; "add to my claim" | Maintain a per-period claims tracker/form (e.g. a health-spending account); carry forward each period. |
 | **payment-plan** *(opt)* | "build a payment plan" | Batch a one-off pile of invoices within a configurable daily transfer limit; save a plan; add calendar reminders. |
@@ -38,7 +39,7 @@ Everything is driven by `.finance-organizer/config.yaml` in the user's working f
 
 ## Dependencies
 
-- `pyyaml` — **required** by the config-driven scripts (`init_folders.py`, `init_beancount.py`, `reports.py`, `config_get.py`): `pip install pyyaml --break-system-packages`.
+- `pyyaml` — **required** by the config-driven scripts (`init_folders.py`, `init_beancount.py`, `reports.py`, `build_dashboard.py`, `config_get.py`): `pip install pyyaml --break-system-packages`.
 - `pypdf` — **required** by `split_scan.py` (bulk-scan splitting in file-inbox): `pip install pypdf --break-system-packages`.
 - `bean-check` (Beancount) when the Beancount backend is chosen — onboarding can `pip install beancount --break-system-packages` in the sandbox.
 - `openpyxl` for spreadsheet outputs; `pdftotext` (poppler) for content-level dedup (optional).

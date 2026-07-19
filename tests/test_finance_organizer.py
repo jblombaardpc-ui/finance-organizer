@@ -32,12 +32,13 @@ def run(script, *args, cwd=None):
 def test_clean_money_copies_identical():
     bodies = []
     for f in [os.path.join(S, "build_payment_plan.py"), os.path.join(S, "reports.py"),
-              os.path.join(S, "claims_tracker.py"), os.path.join(B, "fill_brock_claim.py")]:
+              os.path.join(S, "claims_tracker.py"), os.path.join(S, "build_dashboard.py"),
+              os.path.join(B, "fill_brock_claim.py")]:
         t = open(f).read()
         i = t.index("def clean_money(x):")
         bodies.append(t[i:t.index("\n\n\ndef ", i)])
     assert all(b == bodies[0] for b in bodies), "clean_money copies have drifted"
-    ok("clean_money byte-identical in all four scripts")
+    ok("clean_money byte-identical in all five scripts")
 
 
 def test_money_parsing():
@@ -204,6 +205,35 @@ def test_split_scan_hint():
     t = open(os.path.join(S, "split_scan.py")).read()
     assert '{3: "1-2,3", 2: "1,2"}.get(n, "1")' in t   # small-n hint valid, no KeyError
     ok("split_scan: small-PDF hint safe")
+
+
+def test_build_dashboard():
+    d = tempfile.mkdtemp(prefix="fo-dash-")
+    os.makedirs(os.path.join(d, ".finance-organizer"))
+    os.makedirs(os.path.join(d, "biz"))
+    open(os.path.join(d, ".finance-organizer", "config.yaml"), "w").write(
+        "version: 1\ncompany:\n  name: T\n  locality: {currency: CAD}\n"
+        "ledger: {backend: beancount}\n"
+        "sets_of_books:\n"
+        "  - {id: biz, label: Biz, type: business, fiscal_year_end: '08-31', folder: biz, ledger_main: biz/main.beancount}\n"
+        "  - {id: none, label: NoLedger, type: personal, fiscal_year_end: '12-31', folder: x}\n"
+        "modules: {}\n")
+    import datetime
+    dt = datetime.date.today().replace(day=1).isoformat()
+    open(os.path.join(d, "biz", "main.beancount"), "w").write(
+        f"{dt} open Assets:Bank\n{dt} open Income:Fees\n{dt} open Expenses:Rent\n"
+        f"{dt} * \"x\"\n  Assets:Bank  100.00 CAD\n  Income:Fees\n"
+        f"{dt} * \"y\"\n  Expenses:Rent  40.00 CAD\n  Assets:Bank\n"
+        f"{dt} * \"eur ignored\"\n  Assets:Bank  5.00 EUR\n  Income:Fees  -5.00 EUR\n")
+    r = run(os.path.join(S, "build_dashboard.py"),
+            "--config", os.path.join(d, ".finance-organizer", "config.yaml"))
+    assert r.returncode == 0, r.stderr
+    h = open(os.path.join(d, "Dashboard.html")).read()
+    assert "Assets:Bank" in h and "60.00" in h        # 100 - 40, EUR skipped
+    assert "none" in r.stdout                        # ledger-less set reported as skipped
+    assert "<<<" not in h
+    shutil.rmtree(d, ignore_errors=True)
+    ok("build_dashboard: beancount set rendered, EUR skipped, ledger-less set skipped")
 
 
 def preflight():

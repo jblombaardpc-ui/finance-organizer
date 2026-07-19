@@ -11,7 +11,7 @@ This is a standard `SKILL.md` plugin/marketplace, so it works on any agent that 
 ### Claude (Cowork / desktop)
 
 - **Marketplace (recommended):** open **Settings → Capabilities → Plugins**, add a marketplace **from a repository**, and point it at this GitHub repo. Then install **finance-organizer**.
-- **Or the packaged file:** install `finance-organizer-0.6.4.plugin` (at the repo root) directly (Settings → Capabilities → Plugins → upload a custom plugin).
+- **Or the packaged file:** install `finance-organizer-0.7.0.plugin` (at the repo root) directly (Settings → Capabilities → Plugins → upload a custom plugin).
 
 See Anthropic's [Use plugins in Claude](https://support.claude.com/en/articles/13837440-use-plugins-in-claude).
 
@@ -42,7 +42,7 @@ The skills call helper scripts via Claude's `${CLAUDE_PLUGIN_ROOT}` path variabl
 
 ### Share with a friend
 
-Send them this repo (or the `finance-organizer-0.6.4.plugin` file); they set it up with any of the above, then say **"set up my finances"**.
+Send them this repo (or the `finance-organizer-0.7.0.plugin` file); they set it up with any of the above, then say **"set up my finances"**.
 
 ## Add-on: finance-organizer-brock (optional)
 
