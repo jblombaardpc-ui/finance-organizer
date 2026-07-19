@@ -3,6 +3,18 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.7.0] — 2026-07-19
+
+Dashboard release.
+
+### Added
+- `dashboard` skill: builds a one-page, self-contained HTML finance dashboard across the configured sets of books — per-set KPI cards (income/expenses/net for the current fiscal year, assets, liabilities), monthly income-vs-expenses chart with net line, income by stream, expenses by category, and a balances table. Adds a **Payments due** section (parsed from the bill-reminders tracker) when `modules.bill_reminders` is on, and a cross-set **related-party & shareholder positions** table when `modules.related_party` is on. Read-only on the ledgers; regenerate on demand or on a schedule (the output file is simply overwritten).
+- `scripts/build_dashboard.py`: config-driven generator (`--config`, optional `--sets`, `--out`). Beancount backend gets the full dashboard; simple backend gets monthly cash in/out + category totals with an explicit "balances need Beancount" note. Derives each set's fiscal-year window from its `fiscal_year_end`, skips (and lists) sets without a `ledger_main`, escapes all user-derived strings, and skips non-operating-currency postings. Charts via Chart.js CDN — internet needed only when viewing. Uses the shared `clean_money` parser (byte-identical fifth copy) and `utf-8-sig` CSV reads per the v0.6.2–0.6.4 hardening; unparseable simple-ledger amounts are skipped with a warning rather than guessed.
+- `EXPLAINER.md`: dashboard added to the architecture diagram and the skills table (13 skills).
+
+### Changed
+- Repackaged: `finance-organizer-0.7.0.plugin` (0.6.4 package removed; finance-organizer-brock stays at 0.1.4).
+
 ## [0.6.4 / finance-organizer-brock 0.1.4] — 2026-07-12
 
 Hardening from v0.6.3's own pre-release hostile diff review (the review that cleared the release also found four edge defects; they missed the published commit and ship here).
