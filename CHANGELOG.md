@@ -3,6 +3,16 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.8.0] — 2026-07-20
+
+Interactive report viewer release.
+
+### Added
+- `report-viewer` skill + `assets/beancount-report-viewer.html`: a single self-contained HTML app (no install, nothing uploaded) with **Trial Balance**, **Balance Sheet**, **P&L**, and **Dashboard** tabs computed in the browser from any Beancount file. Accounts nest/collapse by the account hierarchy; From/To date filters; every number, bar, and doughnut slice drills down to the underlying postings, and each posting expands to its full transaction. In Chromium browsers (Chrome/Edge) a **Connect folder…** button uses the File System Access API to read ledgers live from disk — every folder containing a `main.beancount` (4 levels deep) becomes a book in the dropdown, with the permission persisted; Safari/Firefox fall back to Open file…/drag-drop (select the main file plus its includes). Includes are resolved automatically. Dashboard charts use Chart.js from a CDN (internet needed only for the charts); balance checks (Dr=Cr, A=L+E) shown inline. The viewer's parser reads transactions only (ignores `pad`/`balance`/prices) — a viewer, not a `bean-check` substitute.
+
+### Changed
+- Repackaged: `finance-organizer-0.8.0.plugin` (0.7.0 package removed; finance-organizer-brock stays at 0.1.4). No script changes.
+
 ## [0.7.0] — 2026-07-19
 
 Dashboard release.

@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beancount Report Viewer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #faf9f6;
+    --panel: #ffffff;
+    --border: #e3e0d8;
+    --text: #23211c;
+    --muted: #7a766b;
+    --accent: #2f5d50;
+    --accent-soft: #e8f0ed;
+    --neg: #a03a2e;
+    --hover: #f2f0ea;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 650; }
+  select#bookSel {
+    border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px;
+    font-size: 13px; background: var(--panel); color: var(--text); max-width: 300px;
+  }
+  .btn {
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    padding: 5px 12px; border-radius: 7px; cursor: pointer; font-size: 13px;
+  }
+  .btn:hover { background: var(--hover); }
+  .status { color: var(--muted); font-size: 12px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status.busy { color: var(--accent); }
+  .spacer { flex: 1; }
+  label.dt { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  input[type=date] {
+    border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px;
+    font: 12px var(--mono); color: var(--text); background: var(--panel);
+  }
+  .tabs { display: flex; gap: 4px; padding: 10px 18px 0; }
+  .tab {
+    padding: 7px 16px; border: 1px solid transparent; border-bottom: none;
+    border-radius: 9px 9px 0 0; cursor: pointer; font-size: 13.5px; color: var(--muted);
+    background: transparent; font-weight: 500;
+  }
+  .tab.active {
+    background: var(--panel); border-color: var(--border); color: var(--text); font-weight: 650;
+  }
+  main { padding: 0 18px 40px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 0 10px 10px 10px;
+    padding: 6px 0 12px; min-height: 200px;
+  }
+  .toolbar { display: flex; gap: 8px; padding: 10px 16px 6px; align-items: center; }
+  .toolbar .hint { color: var(--muted); font-size: 12px; margin-left: auto; }
+  table.rep { width: 100%; border-collapse: collapse; }
+  table.rep th {
+    text-align: right; font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); padding: 6px 16px; border-bottom: 1px solid var(--border); font-weight: 600;
+  }
+  table.rep th.acct { text-align: left; }
+  table.rep td { padding: 3px 16px; border-bottom: 1px solid #f1efe9; vertical-align: top; }
+  tr.acctrow:hover { background: var(--hover); }
+  td.acct { white-space: nowrap; }
+  .twist {
+    display: inline-block; width: 16px; color: var(--muted); cursor: pointer;
+    user-select: none; font-size: 10px; text-align: center;
+  }
+  .twist.leaf { visibility: hidden; }
+  td.num { text-align: right; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+  .amt { cursor: pointer; border-radius: 4px; padding: 0 3px; display: inline-block; }
+  .amt:hover { background: var(--accent-soft); color: var(--accent); }
+  .amt.neg, td.num.neg { color: var(--neg); }
+  .cur { color: var(--muted); font-size: 10.5px; margin-left: 3px; }
+  tr.section td {
+    font-weight: 700; font-size: 13px; padding-top: 14px; border-bottom: 1px solid var(--border);
+  }
+  tr.totalrow td { font-weight: 700; border-top: 1px solid var(--text); border-bottom: 3px double var(--text); background: #fbfaf7; }
+  tr.subtotal td { font-weight: 650; border-top: 1px solid var(--border); }
+  .checkline { padding: 10px 16px 0; font-size: 12px; color: var(--muted); }
+  .checkline .ok { color: var(--accent); font-weight: 600; }
+  .checkline .bad { color: var(--neg); font-weight: 600; }
+  .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .empty .big { font-size: 17px; color: var(--text); margin-bottom: 8px; font-weight: 600; }
+  #dropzone.drag::after {
+    content: "Drop Beancount file(s) to load"; position: fixed; inset: 0;
+    background: rgba(47,93,80,.92); color: #fff; display: flex; align-items: center;
+    justify-content: center; font-size: 22px; z-index: 50;
+  }
+  .banner {
+    margin: 10px 18px 0; padding: 8px 14px; border: 1px solid #e5c98f; background: #fdf6e3;
+    border-radius: 8px; font-size: 12.5px; color: #7a5b12;
+  }
+  .banner.err { border-color: #dfa9a0; background: #fbeeec; color: #8c2f24; }
+  /* dashboard */
+  .dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 12px 16px 2px; }
+  .kpi { background: #fbfaf7; border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
+  .kpi .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 3px; }
+  .kpi .val { font-size: 19px; font-weight: 700; font-family: var(--mono); }
+  .kpi .val.neg { color: var(--neg); }
+  .kpi .note { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; padding: 12px 16px 4px; }
+  .dcard { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 12px; }
+  .dcard h3 { margin: 0 0 10px; font-size: 13px; font-weight: 650; }
+  .dcard.wide { grid-column: 1/-1; }
+  .dcard .cwrap { position: relative; height: 260px; }
+  .dcard.wide .cwrap { height: 300px; }
+  .dnote { padding: 6px 16px 8px; font-size: 12px; color: var(--muted); }
+  /* drill-down modal */
+  #overlay {
+    position: fixed; inset: 0; background: rgba(30,28,22,.45); z-index: 20;
+    display: none; align-items: flex-start; justify-content: center; padding: 40px 16px;
+  }
+  #overlay.show { display: flex; }
+  #drill {
+    background: var(--panel); border-radius: 12px; width: min(880px, 100%);
+    max-height: calc(100vh - 80px); display: flex; flex-direction: column;
+    box-shadow: 0 18px 50px rgba(0,0,0,.25);
+  }
+  #drill .dhead {
+    display: flex; align-items: baseline; gap: 10px; padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  #drill .dhead h2 { margin: 0; font-size: 15px; }
+  #drill .dhead .sub { color: var(--muted); font-size: 12px; }
+  #drill .close { margin-left: auto; cursor: pointer; border: none; background: none; font-size: 18px; color: var(--muted); }
+  #drill .dbody { overflow: auto; padding: 0 0 14px; }
+  table.dtab { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.dtab th {
+    position: sticky; top: 0; background: var(--panel); text-align: left; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    padding: 8px 14px 6px; border-bottom: 1px solid var(--border);
+  }
+  table.dtab th.num, table.dtab td.num { text-align: right; font-family: var(--mono); }
+  table.dtab td { padding: 4px 14px; border-bottom: 1px solid #f1efe9; }
+  table.dtab tr.p:hover { background: var(--hover); cursor: pointer; }
+  table.dtab td.date { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; color: var(--muted); }
+  .payee { font-weight: 600; }
+  .narr { color: var(--muted); }
+  .subacct { color: var(--muted); font-size: 11px; font-family: var(--mono); }
+  tr.txndetail td { background: #fbfaf7; padding: 6px 14px 8px 40px; }
+  tr.txndetail table { border-collapse: collapse; font-size: 11.5px; font-family: var(--mono); }
+  tr.txndetail td.pd { border: none; padding: 1px 18px 1px 0; color: var(--muted); }
+  tr.txndetail td.pd.num { text-align: right; color: var(--text); }
+  .dfoot { padding: 10px 18px 0; font-size: 12.5px; font-family: var(--mono); text-align: right; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body id="dropzone">
+<header>
+  <h1>Beancount Reports</h1>
+  <select id="bookSel"><option value="">— choose a book —</option></select>
+  <button class="btn" id="reloadBtn" title="Re-read the ledger from disk">⟳</button>
+  <button class="btn" id="openBtn" title="Open any beancount file(s) instead">Open file…</button>
+  <button class="btn" id="folderBtn" title="Connect the Finances project folder so books are read live from disk">Connect folder…</button>
+  <input type="file" id="fileInput" multiple accept=".beancount,.bean,.txt" style="display:none">
+  <span class="status" id="status">No ledger loaded</span>
+  <span class="spacer"></span>
+  <label class="dt">From <input type="date" id="dateFrom"></label>
+  <label class="dt">To <input type="date" id="dateTo"></label>
+  <button class="btn" id="resetDates" title="Reset to full range">↺</button>
+</header>
+<div id="banners"></div>
+<div class="tabs" id="tabs">
+  <button class="tab active" data-tab="tb">Trial Balance</button>
+  <button class="tab" data-tab="bs">Balance Sheet</button>
+  <button class="tab" data-tab="pl">Profit &amp; Loss</button>
+  <button class="tab" data-tab="dash">Dashboard</button>
+</div>
+<main><div class="card" id="report"></div></main>
+
+<div id="overlay">
+  <div id="drill">
+    <div class="dhead">
+      <h2 id="drillTitle"></h2><span class="sub" id="drillSub"></span>
+      <button class="close" id="drillClose">✕</button>
+    </div>
+    <div class="dbody" id="drillBody"></div>
+  </div>
+</div>
+
+<script id="bcv-data" type="application/json">{}</script>
+<script>
+"use strict";
+/* ---------------- embedded snapshot ---------------- */
+let EMBED = {};
+try { EMBED = JSON.parse(document.getElementById("bcv-data").textContent); } catch (e) { EMBED = {}; }
+/* ---------------- books in this project ---------------- */
+let BOOKS = [];
+
+/* ---------------- state ---------------- */
+let postings = [];      // {date, acct, num, cur, txnId}
+let txns = [];          // {date, flag, payee, narr}
+let includesMissing = [];
+let ledgerTitle = "";
+let sourceLabel = "";
+let activeTab = "tb";
+const expanded = { tb: new Set(), bs: new Set(), pl: new Set() };
+const EPS = 0.004;
+
+const $ = id => document.getElementById(id);
+function setStatus(msg, busy) {
+  $("status").textContent = msg;
+  $("status").classList.toggle("busy", !!busy);
+}
+
+/* ---------------- parsing ---------------- */
+function stripComment(line) {
+  let inStr = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') inStr = !inStr;
+    else if (c === ';' && !inStr) return line.slice(0, i);
+  }
+  return line;
+}
+const AMT_RE = /^(-?[\d][\d,]*(?:\.\d+)?)\s+([A-Z][A-Z0-9'._-]*)/;
+
+function finalizeTxn(t) {
+  const ps = [];
+  for (const l of t.lines) {
+    if (/^[a-z][A-Za-z0-9_-]*:/.test(l)) continue;            // metadata
+    const s = l.replace(/^[!*]\s+/, "");                       // posting flag
+    const m = s.match(/^([A-Z][A-Za-z0-9-]*(?::[A-Za-z0-9-]+)+)(?:\s+(.*))?$/);
+    if (!m) continue;
+    const acct = m[1];
+    let rest = (m[2] || "").trim();
+    let num = null, cur = null, wNum = null, wCur = null;
+    if (rest) {
+      const am = rest.match(AMT_RE);
+      if (am) {
+        num = parseFloat(am[1].replace(/,/g, ""));
+        cur = am[2];
+        wNum = num; wCur = cur;
+        rest = rest.slice(am[0].length);
+        const cm = rest.match(/\{(\{)?\s*(-?[\d][\d,]*(?:\.\d+)?)\s+([A-Z][A-Z0-9'._-]*)/);
+        const pm = rest.match(/@(@)?\s+(-?[\d][\d,]*(?:\.\d+)?)\s+([A-Z][A-Z0-9'._-]*)/);
+        if (cm) {
+          const cn = parseFloat(cm[2].replace(/,/g, ""));
+          wCur = cm[3];
+          wNum = cm[1] ? Math.sign(num) * cn : num * cn;
+        } else if (pm) {
+          const pn = parseFloat(pm[2].replace(/,/g, ""));
+          wCur = pm[3];
+          wNum = pm[1] ? Math.sign(num) * pn : num * pn;
+        }
+      }
+    }
+    ps.push({ acct, num, cur, wNum, wCur });
+  }
+  const sums = {};
+  for (const p of ps) if (p.num != null) sums[p.wCur] = (sums[p.wCur] || 0) + p.wNum;
+  const elided = ps.filter(p => p.num == null);
+  const final = ps.filter(p => p.num != null);
+  if (elided.length === 1) {
+    for (const c in sums) if (Math.abs(sums[c]) > EPS)
+      final.push({ acct: elided[0].acct, num: -sums[c], cur: c });
+  }
+  if (!final.length) return;
+  const txnId = txns.length;
+  txns.push({ date: t.date, flag: t.flag, payee: t.payee, narr: t.narr });
+  for (const p of final) postings.push({ date: t.date, acct: p.acct, num: p.num, cur: p.cur, txnId });
+}
+
+function parseText(text, loadedNames) {
+  const lines = text.split(/\r?\n/);
+  let cur = null;
+  const flush = () => { if (cur) { finalizeTxn(cur); cur = null; } };
+  for (const raw of lines) {
+    if (!raw.trim()) { flush(); continue; }
+    const line = stripComment(raw);
+    if (!line.trim()) continue;                                 // comment-only line
+    if (/^\S/.test(line)) {
+      flush();
+      const m = line.match(/^(\d{4}-\d{2}-\d{2})\s+(.*)$/);
+      if (m) {
+        const dm = m[2].match(/^(txn|[*!])\s*(.*)$/);
+        if (dm) {
+          const strs = [...dm[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1]);
+          cur = {
+            date: m[1], flag: dm[1],
+            payee: strs.length > 1 ? strs[0] : "",
+            narr: strs.length > 1 ? strs[1] : (strs[0] || ""),
+            lines: []
+          };
+        }
+        // open/close/balance/pad/price/note/etc: ignored for reporting
+      } else if (/^include\s/.test(line)) {
+        const im = line.match(/"([^"]+)"/);
+        if (im) {
+          const base = im[1].split("/").pop();
+          if (!loadedNames.has(base)) includesMissing.push(im[1]);
+        }
+      } else if (/^option\s/.test(line)) {
+        const om = line.match(/^option\s+"title"\s+"([^"]*)"/);
+        if (om) ledgerTitle = om[1];
+      }
+    } else if (cur) {
+      cur.lines.push(line.trim());
+    }
+  }
+  flush();
+}
+
+function loadFiles(files, label, note) {
+  postings = []; txns = []; includesMissing = []; ledgerTitle = "";
+  sourceLabel = label || files.map(f => f.name).join(", ");
+  const names = new Set(files.map(f => f.name));
+  for (const f of files) parseText(f.text, names);
+  postings.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.txnId - b.txnId);
+  // default: top two levels expanded, per tab, then fully user/button controlled
+  const allPaths = Object.keys(aggregate("0000-00-00", "9999-99-99"));
+  const base = allPaths.filter(k => k.split(":").length <= 2);
+  for (const k in expanded) expanded[k] = new Set(base);
+  initDates();
+  renderBanners();
+  render();
+  setStatus((ledgerTitle || sourceLabel) + " · " + txns.length.toLocaleString() + " txns" +
+    (note ? " · " + note : ""));
+}
+function bannerAdd(html, cls) {
+  $("banners").innerHTML += '<div class="banner' + (cls ? " " + cls : "") + '">' + html + "</div>";
+}
+
+/* ---------------- live folder access (File System Access API) ---------------- */
+let dirHandle = null, pendingHandle = null;
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("bcv", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbSet(k, v) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").put(v, k);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(k) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("kv", "readonly");
+    const rq = tx.objectStore("kv").get(k);
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+async function restoreFolder() {
+  try {
+    const h = await idbGet("dir");
+    if (!h) return;
+    const p = await h.queryPermission({ mode: "read" });
+    if (p === "granted") dirHandle = h;
+    else pendingHandle = h;
+  } catch (e) {}
+}
+function updateFolderUI() {
+  const b = $("folderBtn");
+  if (dirHandle) { b.textContent = "Folder ✓ live"; b.title = "Reading books live from the connected folder. Click to pick a different folder."; }
+  else if (pendingHandle) { b.textContent = "Grant folder access"; b.title = "Re-grant access to the previously connected folder"; }
+  else { b.textContent = "Connect folder…"; }
+}
+async function readBookFromFolder(book) {
+  let d = dirHandle;
+  for (const seg of book.rel.split("/")) if (seg) d = await d.getDirectoryHandle(seg);
+  const files = [], seen = new Set(), queue = ["main.beancount"];
+  while (queue.length) {
+    const n = queue.shift();
+    if (seen.has(n) || !okName(n)) continue;
+    seen.add(n);
+    let text;
+    try { text = await (await (await d.getFileHandle(n)).getFile()).text(); }
+    catch (e) { continue; }
+    files.push({ name: n, text });
+    for (const inc of scanIncludes(text)) queue.push(inc);
+  }
+  if (!files.length || !files[0].text.trim()) throw new Error("main.beancount not found under “" + book.rel + "” — connect the Finances project folder itself");
+  return files;
+}
+async function discoverBooks() {
+  BOOKS = [];
+  async function walk(dh, rel, depth) {
+    let hasMain = false;
+    const subdirs = [];
+    try {
+      for await (const [name, h] of dh.entries()) {
+        if (h.kind === "file" && name === "main.beancount") hasMain = true;
+        else if (h.kind === "directory" && depth < 4 && !name.startsWith(".") && !name.startsWith("_")) subdirs.push([name, h]);
+      }
+    } catch (e) {}
+    if (hasMain) BOOKS.push({ key: rel || "(root)", label: rel || "(ledger root)", rel: rel });
+    for (const [name, h] of subdirs) await walk(h, rel ? rel + "/" + name : name, depth + 1);
+  }
+  await walk(dirHandle, "", 0);
+  BOOKS.sort((a, b) => a.rel.localeCompare(b.rel));
+  sel.innerHTML = '<option value="">— choose a ledger —</option>';
+  for (const bk of BOOKS) {
+    const o = document.createElement("option");
+    o.value = bk.key; o.textContent = bk.label;
+    sel.appendChild(o);
+  }
+  if (!BOOKS.length)
+    bannerAdd("No <b>main.beancount</b> found in that folder (searched 4 levels deep). Point at the folder that holds your ledger(s), or use Open file….", "err");
+}
+function reloadCurrent() {
+  const bk = BOOKS.find(b => b.key === sel.value);
+  if (bk) loadBook(bk);
+}
+/* ---------------- reading books via the workspace shell ---------------- */
+const FILE_MARK = "=====BCVFILE:";
+const EOF_MARK = "=====BCVEOF";
+async function bashText(command) {
+  const r = await window.cowork.callMcpTool("mcp__workspace__bash", { command });
+  if (r.isError) throw new Error("shell error: " + JSON.stringify(r.content || r).slice(0, 400));
+  let t = "";
+  if (r.content && r.content.length) t = r.content.map(c => c.text || "").join("\n");
+  else if (typeof r.structuredContent === "string") t = r.structuredContent;
+  else if (r.structuredContent) t = r.structuredContent.output || r.structuredContent.stdout || "";
+  return t;
+}
+const okName = n => /^[A-Za-z0-9 ._-]+$/.test(n) && !n.includes("..");
+function scanIncludes(text) {
+  const out = [];
+  for (const m of text.matchAll(/^include\s+"([^"]+)"/gm)) out.push(m[1].split("/").pop());
+  return out;
+}
+function splitMarked(out) {
+  // returns [{name,text}], requires EOF marker
+  if (!out.includes(EOF_MARK)) throw new Error("output truncated — try reloading");
+  const body = out.slice(0, out.indexOf(EOF_MARK));
+  const parts = body.split(FILE_MARK).slice(1);
+  return parts.map(p => {
+    const nl = p.indexOf("\n");
+    return { name: p.slice(0, nl).trim(), text: p.slice(nl + 1) };
+  });
+}
+async function loadBook(book) {
+  setStatus("Reading " + book.label + "…", true);
+  $("banners").innerHTML = "";
+  let note = "";
+  // 1) live read from the user-connected folder
+  if (dirHandle) {
+    try {
+      const files = await readBookFromFolder(book);
+      loadFiles(files, book.label, "live from folder");
+      try { localStorage.setItem("bcv-book", book.key); } catch (e) {}
+      return;
+    } catch (err) {
+      note = "Couldn't read this book from the connected folder (" + esc(err.message || String(err)) + "). ";
+    }
+  } else if (pendingHandle) {
+    note = "A folder was connected before — click <b>Grant folder access</b> above to resume live reads. ";
+  }
+  if (!window.cowork) {
+    setStatus("Failed to load " + book.label);
+    bannerAdd(note + "Couldn't read this ledger — reconnect your folder and try again, or use Open file….", "err");
+    return;
+  }
+  try {
+    const q = s => "'" + s + "'";
+    const cd = 'cd "' + book.dir + '" && ';
+    // 1) main file
+    const mainOut = await bashText(cd + 'echo "' + FILE_MARK + 'main.beancount"; cat main.beancount 2>/dev/null; echo; echo "' + EOF_MARK + '"');
+    const files = splitMarked(mainOut);
+    if (!files[0].text.trim()) throw new Error("main.beancount not found in " + book.dir);
+    // 2) sizes of all beancount files in the dir
+    const sizes = {};
+    try {
+      const wc = await bashText(cd + "wc -c *.beancount 2>/dev/null");
+      for (const m of wc.matchAll(/^\s*(\d+)\s+(.+)$/gm)) if (m[2] !== "total") sizes[m[2].trim()] = +m[1];
+    } catch (e) {}
+    // 3) resolve includes breadth-first, batched ≤60 KB per shell call
+    const seen = new Set(["main.beancount"]);
+    let queue = scanIncludes(files[0].text).filter(n => okName(n) && !seen.has(n));
+    let round = 0;
+    while (queue.length && round++ < 8) {
+      queue.forEach(n => seen.add(n));
+      const batches = [];
+      let cb = [], cbSize = 0;
+      for (const n of queue) {
+        const sz = sizes[n] || 30000;
+        if (cb.length && cbSize + sz > 60000) { batches.push(cb); cb = []; cbSize = 0; }
+        cb.push(n); cbSize += sz;
+      }
+      if (cb.length) batches.push(cb);
+      const next = [];
+      let done = 0;
+      for (const b of batches) {
+        setStatus("Reading " + book.label + "… (" + (files.length + done) + "/" + (seen.size) + " files)", true);
+        const cmd = cd + "for f in " + b.map(q).join(" ") +
+          '; do echo "' + FILE_MARK + '$f"; cat "$f" 2>/dev/null; echo; done; echo "' + EOF_MARK + '"';
+        const got = splitMarked(await bashText(cmd));
+        for (const g of got) {
+          files.push(g); done++;
+          for (const inc of scanIncludes(g.text))
+            if (okName(inc) && !seen.has(inc) && !next.includes(inc)) next.push(inc);
+        }
+      }
+      queue = next;
+    }
+    loadFiles(files, book.label);
+    try { localStorage.setItem("bcv-book", book.key); } catch (e) {}
+  } catch (err) {
+    // 3) baked snapshot
+    const snap = EMBED[book.key];
+    if (snap && snap.files && snap.files.length) {
+      loadFiles(snap.files, book.label, "snapshot " + (EMBED.generated || "?"));
+      try { localStorage.setItem("bcv-book", book.key); } catch (e) {}
+      bannerAdd(note + "Showing the snapshot baked <b>" + esc(EMBED.generated || "?") +
+        "</b>. Ask Claude to “refresh the beancount viewer” after booking new entries, or use Open file… for live data.");
+      return;
+    }
+    setStatus("Failed to load " + book.label);
+    bannerAdd(note + "Couldn't read this book: " + esc(err.message || String(err)), "err");
+  }
+}
+
+/* ---------------- filtering & aggregation ---------------- */
+function dates() {
+  return { from: $("dateFrom").value || "0000-00-00",
+           to: $("dateTo").value || "9999-99-99" };
+}
+function initDates() {
+  if (!postings.length) return;
+  $("dateFrom").value = postings[0].date;
+  $("dateTo").value = postings[postings.length - 1].date;
+}
+function inRange(p, from, to) { return p.date >= from && p.date <= to; }
+
+// map of account-path-prefix -> {currency: amount}, over postings passing filter
+function aggregate(from, to, rootFilter) {
+  const map = {};
+  for (const p of postings) {
+    if (!inRange(p, from, to)) continue;
+    if (rootFilter && !rootFilter(p.acct)) continue;
+    const segs = p.acct.split(":");
+    let path = "";
+    for (const seg of segs) {
+      path = path ? path + ":" + seg : seg;
+      const m = (map[path] ||= {});
+      m[p.cur] = (m[p.cur] || 0) + p.num;
+    }
+  }
+  for (const k in map) {
+    let any = false;
+    for (const c in map[k]) { if (Math.abs(map[k][c]) > EPS) any = true; else delete map[k][c]; }
+    if (!any) delete map[k];
+  }
+  return map;
+}
+function childrenIndex(map) {
+  const kids = {};
+  for (const k of Object.keys(map)) {
+    const i = k.lastIndexOf(":");
+    const parent = i === -1 ? "" : k.slice(0, i);
+    (kids[parent] ||= []).push(k);
+  }
+  for (const p in kids) kids[p].sort();
+  return kids;
+}
+
+/* ---------------- formatting ---------------- */
+function fmt(n) {
+  const neg = n < -EPS;
+  const s = Math.abs(n).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return neg ? "(" + s + ")" : s;
+}
+function esc(s) { return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function amtCell(bal, path, opts) {
+  const curs = Object.keys(bal).sort();
+  if (!curs.length) return "";
+  return curs.map(c => {
+    const v = opts.negate ? -bal[c] : bal[c];
+    return '<span class="amt' + (v < -EPS ? " neg" : "") + '" data-drill="' +
+      esc(JSON.stringify({ path, cur: c, negate: !!opts.negate, from: opts.from, to: opts.to, label: opts.label })) +
+      '">' + fmt(v) + '<span class="cur">' + esc(c) + "</span></span>";
+  }).join("<br>");
+}
+
+/* ---------------- tree rows ---------------- */
+function treeRows(map, kids, roots, tab, opts, cols) {
+  let html = "";
+  const exp = expanded[tab];
+  function walk(path, depth) {
+    const bal = map[path];
+    if (!bal) return;
+    const ch = kids[path] || [];
+    const isOpen = exp.has(path);
+    const name = path.split(":").pop();
+    html += '<tr class="acctrow" data-path="' + esc(path) + '" data-tab="' + tab + '">' +
+      '<td class="acct" style="padding-left:' + (16 + depth * 20) + 'px">' +
+      '<span class="twist' + (ch.length ? "" : " leaf") + '">' + (ch.length ? (isOpen ? "▼" : "▶") : "") + "</span> " +
+      esc(name) + "</td>" + cols(bal, path).join("") + "</tr>";
+    if (isOpen) for (const c of ch) walk(c, depth + 1);
+  }
+  for (const r of roots) walk(r, 0);
+  return html;
+}
+
+/* ---------------- reports ---------------- */
+function renderTB() {
+  const { from, to } = dates();
+  const map = aggregate(from, to);
+  const kids = childrenIndex(map);
+  const roots = (kids[""] || []);
+  const dr = {}, cr = {};
+  for (const p of postings) {
+    if (!inRange(p, from, to)) continue;
+    if (p.num > 0) dr[p.cur] = (dr[p.cur] || 0) + p.num;
+    else cr[p.cur] = (cr[p.cur] || 0) - p.num;
+  }
+  const cols = (bal, path) => {
+    const d = {}, c = {};
+    for (const cur in bal) (bal[cur] > 0 ? d : c)[cur] = bal[cur];
+    const o = { negate: false, from, to };
+    return [
+      '<td class="num">' + amtCell(d, path, o) + "</td>",
+      '<td class="num">' + amtCell(c, path, { ...o, negate: true }) + "</td>"
+    ];
+  };
+  let html = '<table class="rep"><tr><th class="acct">Account</th><th>Debit</th><th>Credit</th></tr>';
+  html += treeRows(map, kids, roots, "tb", { autoDepth: 2 }, cols);
+  const curset = [...new Set([...Object.keys(dr), ...Object.keys(cr)])].sort();
+  html += '<tr class="totalrow"><td class="acct" style="padding-left:16px">Total</td><td class="num">' +
+    curset.map(c => fmt(dr[c] || 0) + '<span class="cur">' + c + "</span>").join("<br>") +
+    '</td><td class="num">' +
+    curset.map(c => fmt(cr[c] || 0) + '<span class="cur">' + c + "</span>").join("<br>") + "</td></tr></table>";
+  const ok = curset.every(c => Math.abs((dr[c] || 0) - (cr[c] || 0)) < 0.01);
+  html += '<div class="checkline">Debits ' + (ok ? "= credits <span class=ok>✓ balanced</span>" : '≠ credits <span class=bad>⚠ out of balance</span>') + "</div>";
+  return html;
+}
+
+function renderBS() {
+  const { to } = dates();
+  const from = "0000-00-00";                                   // balance sheet is as-of "To" date
+  const map = aggregate(from, to);
+  const kids = childrenIndex(map);
+  const sections = [
+    { root: "Assets", label: "Assets", negate: false },
+    { root: "Liabilities", label: "Liabilities", negate: true },
+    { root: "Equity", label: "Equity", negate: true }
+  ];
+  let ni = {};
+  for (const p of postings) {
+    if (!inRange(p, from, to)) continue;
+    const r = p.acct.split(":")[0];
+    if (r === "Income" || r === "Expenses") ni[p.cur] = (ni[p.cur] || 0) + p.num;
+  }
+  for (const c in ni) if (Math.abs(ni[c]) < EPS) delete ni[c];
+
+  let html = '<table class="rep"><tr><th class="acct">Account</th><th>Balance</th></tr>';
+  const totals = {};
+  for (const s of sections) {
+    html += '<tr class="section"><td colspan="2">' + s.label + "</td></tr>";
+    if (map[s.root]) {
+      const cols = (bal, path) => ['<td class="num">' + amtCell(bal, path, { negate: s.negate, from, to }) + "</td>"];
+      html += treeRows(map, kids, [s.root], "bs", { autoDepth: 2 }, cols);
+    }
+    const t = {};
+    for (const c in (map[s.root] || {})) t[c] = s.negate ? -map[s.root][c] : map[s.root][c];
+    if (s.root === "Equity") {
+      const curs = Object.keys(ni).sort();
+      if (curs.length) {
+        html += '<tr class="acctrow"><td class="acct" style="padding-left:36px"><span class="twist leaf"></span> Net income (current)</td><td class="num">' +
+          amtCell(ni, "Income|Expenses", { negate: true, from, to, label: "Net income (current)" }) + "</td></tr>";
+        for (const c of curs) t[c] = (t[c] || 0) - ni[c];
+      }
+    }
+    totals[s.root] = t;
+    html += '<tr class="subtotal"><td class="acct" style="padding-left:16px">Total ' + s.label +
+      '</td><td class="num">' + Object.keys(t).sort().map(c => fmt(t[c]) + '<span class="cur">' + c + "</span>").join("<br>") + "</td></tr>";
+  }
+  const le = {};
+  for (const r of ["Liabilities", "Equity"]) for (const c in totals[r] || {}) le[c] = (le[c] || 0) + totals[r][c];
+  html += '<tr class="totalrow"><td class="acct" style="padding-left:16px">Total Liabilities + Equity</td><td class="num">' +
+    Object.keys(le).sort().map(c => fmt(le[c]) + '<span class="cur">' + c + "</span>").join("<br>") + "</td></tr></table>";
+  const a = totals["Assets"] || {};
+  const curset = [...new Set([...Object.keys(a), ...Object.keys(le)])];
+  const ok = curset.every(c => Math.abs((a[c] || 0) - (le[c] || 0)) < 0.01);
+  html += '<div class="checkline">Assets vs Liabilities + Equity: ' +
+    (ok ? "<span class=ok>✓ in balance</span>" : "<span class=bad>⚠ difference " +
+      curset.map(c => fmt((a[c] || 0) - (le[c] || 0)) + " " + c).join(", ") + "</span>") + "</div>";
+  return html;
+}
+
+function renderPL() {
+  const { from, to } = dates();
+  const map = aggregate(from, to, a => a.startsWith("Income") || a.startsWith("Expenses"));
+  const kids = childrenIndex(map);
+  const sections = [
+    { root: "Income", label: "Income", negate: true },
+    { root: "Expenses", label: "Expenses", negate: false }
+  ];
+  let html = '<table class="rep"><tr><th class="acct">Account</th><th>Amount</th></tr>';
+  const totals = {};
+  for (const s of sections) {
+    html += '<tr class="section"><td colspan="2">' + s.label + "</td></tr>";
+    if (map[s.root]) {
+      const cols = (bal, path) => ['<td class="num">' + amtCell(bal, path, { negate: s.negate, from, to }) + "</td>"];
+      html += treeRows(map, kids, [s.root], "pl", { autoDepth: 2 }, cols);
+    }
+    const t = {};
+    for (const c in (map[s.root] || {})) t[c] = s.negate ? -map[s.root][c] : map[s.root][c];
+    totals[s.root] = t;
+    html += '<tr class="subtotal"><td class="acct" style="padding-left:16px">Total ' + s.label +
+      '</td><td class="num">' + Object.keys(t).sort().map(c => fmt(t[c]) + '<span class="cur">' + c + "</span>").join("<br>") + "</td></tr>";
+  }
+  const ni = {};
+  for (const c in totals["Income"] || {}) ni[c] = (ni[c] || 0) + totals["Income"][c];
+  for (const c in totals["Expenses"] || {}) ni[c] = (ni[c] || 0) - totals["Expenses"][c];
+  html += '<tr class="totalrow"><td class="acct" style="padding-left:16px">Net Income</td><td class="num">' +
+    Object.keys(ni).sort().map(c => fmt(ni[c]) + '<span class="cur">' + c + "</span>").join("<br>") + "</td></tr></table>";
+  return html;
+}
+
+/* ---------------- dashboard ---------------- */
+const CPAL = ["#4C72B0","#DD8452","#55A868","#C44E52","#8172B3","#937860","#5f9ea0","#b56576","#6b8e23","#708090","#cd853f","#2f4f4f","#9370db"];
+let charts = [];
+function destroyCharts() { for (const c of charts) { try { c.destroy(); } catch (e) {} } charts = []; }
+function fmtK(v) { return Math.abs(v) >= 1000 ? (v / 1000).toFixed(0) + "k" : (+v).toFixed(0); }
+let dashData = null;
+function computeDash() {
+  const { from, to } = dates();
+  const counts = {};
+  for (const p of postings) if (p.date >= from && p.date <= to) counts[p.cur] = (counts[p.cur] || 0) + 1;
+  let cur = null, bn = -1;
+  for (const c in counts) if (counts[c] > bn) { bn = counts[c]; cur = c; }
+  cur = cur || "CAD";
+  const cashRe = /(^|:)[A-Za-z-]*(Bank|Cash|Chequing|Checking|Savings|Current)/i;
+  const inc = {}, exp = {}, incomeBy = {}, expenseBy = {};
+  let cashTo = 0, assetsTo = 0, liabTo = 0, incP = 0, expP = 0, cashHit = false, otherCur = false;
+  for (const p of postings) {
+    if (p.cur !== cur) { otherCur = true; continue; }
+    const root = p.acct.split(":")[0];
+    if (p.date <= to) {
+      if (root === "Assets") { assetsTo += p.num; if (cashRe.test(p.acct)) { cashTo += p.num; cashHit = true; } }
+      else if (root === "Liabilities") liabTo += p.num;
+    }
+    if (p.date >= from && p.date <= to && (root === "Income" || root === "Expenses")) {
+      const mk = p.date.slice(0, 7);
+      const seg = p.acct.split(":");
+      const k = seg.length > 1 ? seg[1] : "(other)";
+      if (root === "Income") { incP += p.num; inc[mk] = (inc[mk] || 0) + p.num; incomeBy[k] = (incomeBy[k] || 0) + p.num; }
+      else { expP += p.num; exp[mk] = (exp[mk] || 0) + p.num; expenseBy[k] = (expenseBy[k] || 0) + p.num; }
+    }
+  }
+  const mset = [...new Set([...Object.keys(inc), ...Object.keys(exp)])].sort();
+  dashData = { cur, from, to, mset, inc, exp, incomeBy, expenseBy, cashTo, assetsTo, liabTo, incP, expP, cashHit, otherCur };
+}
+function renderDashHTML() {
+  computeDash();
+  const d = dashData;
+  const kpi = (lbl, v, red, note) => '<div class="kpi"><div class="lbl">' + lbl +
+    '</div><div class="val' + (red ? " neg" : "") + '">' + fmt(v) + ' <span class="cur">' + esc(d.cur) + "</span></div>" +
+    (note ? '<div class="note">' + note + "</div>" : "") + "</div>";
+  const net = -(d.incP + d.expP);
+  const cash = d.cashHit ? d.cashTo : d.assetsTo;
+  let h = '<div class="dgrid">' +
+    kpi("Cash & bank", cash, cash < 0, (d.cashHit ? "bank/cash accounts" : "total assets") + " · as of " + d.to) +
+    kpi("Net income", net, net < 0, d.from + " → " + d.to) +
+    kpi("Income", -d.incP, false, "for the period") +
+    kpi("Expenses", d.expP, false, "for the period") +
+    kpi("Assets", d.assetsTo, d.assetsTo < 0, "as of " + d.to) +
+    kpi("Liabilities", -d.liabTo, -d.liabTo > 0.004, "as of " + d.to) +
+    "</div>";
+  h += '<div class="cgrid">' +
+    '<div class="dcard wide"><h3>Monthly income vs expenses</h3><div class="cwrap"><canvas id="ch-monthly"></canvas></div></div>' +
+    '<div class="dcard"><h3>Income by stream</h3><div class="cwrap"><canvas id="ch-income"></canvas></div></div>' +
+    '<div class="dcard"><h3>Expenses by category</h3><div class="cwrap"><canvas id="ch-expenses"></canvas></div></div>' +
+    "</div>";
+  h += '<div class="dnote">' +
+    (typeof Chart === "undefined"
+      ? "Charts couldn't load (they need internet access once, for the chart library) — the KPI numbers above are still computed locally. "
+      : "Click any bar or slice to see the transactions behind it. ") +
+    "Amounts in " + esc(d.cur) + (d.otherCur ? " (other currencies not shown)" : "") + ".</div>";
+  return h;
+}
+function buildDashCharts() {
+  if (typeof Chart === "undefined" || !dashData) return;
+  const d = dashData;
+  const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const mLabel = m => MN[+m.slice(5) - 1] + " " + m.slice(2, 4);
+  const mFrom = m => (m + "-01") > d.from ? m + "-01" : d.from;
+  const mTo = m => (m + "-31") < d.to ? m + "-31" : d.to;
+  const money = v => fmt(v) + " " + d.cur;
+  charts.push(new Chart($("ch-monthly"), { type: "bar",
+    data: { labels: d.mset.map(mLabel), datasets: [
+      { label: "Income", data: d.mset.map(m => -(d.inc[m] || 0)), backgroundColor: "#4C72B0CC", borderRadius: 4 },
+      { label: "Expenses", data: d.mset.map(m => d.exp[m] || 0), backgroundColor: "#C44E52CC", borderRadius: 4 },
+      { label: "Net", type: "line", data: d.mset.map(m => -(d.inc[m] || 0) - (d.exp[m] || 0)), borderColor: "#55A868", backgroundColor: "#55A868", borderWidth: 2, tension: .3, pointRadius: 3 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      onClick: (e, els) => {
+        if (!els.length) return;
+        const m = d.mset[els[0].index], ds = els[0].datasetIndex;
+        if (ds === 0) openDrill({ path: "Income", cur: d.cur, negate: true, from: mFrom(m), to: mTo(m), label: "Income — " + mLabel(m) });
+        else if (ds === 1) openDrill({ path: "Expenses", cur: d.cur, negate: false, from: mFrom(m), to: mTo(m), label: "Expenses — " + mLabel(m) });
+        else openDrill({ path: "Income|Expenses", cur: d.cur, negate: true, from: mFrom(m), to: mTo(m), label: "Net — " + mLabel(m) });
+      },
+      plugins: { legend: { position: "top", labels: { usePointStyle: true } },
+        tooltip: { callbacks: { label: c => c.dataset.label + ": " + money(c.parsed.y) } } },
+      scales: { x: { grid: { display: false } }, y: { ticks: { callback: fmtK } } } } }));
+  const ikeys = Object.keys(d.incomeBy).sort((a, b) => d.incomeBy[a] - d.incomeBy[b]);
+  if (ikeys.length) {
+    charts.push(new Chart($("ch-income"), { type: "doughnut",
+      data: { labels: ikeys, datasets: [{ data: ikeys.map(k => -d.incomeBy[k]), backgroundColor: CPAL.map(c => c + "CC"), borderColor: "#fff", borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "58%",
+        onClick: (e, els) => { if (els.length && ikeys[els[0].index] !== "(other)") openDrill({ path: "Income:" + ikeys[els[0].index], cur: d.cur, negate: true, from: d.from, to: d.to }); },
+        plugins: { legend: { position: "right", labels: { usePointStyle: true, padding: 10 } },
+          tooltip: { callbacks: { label: c => { const t = c.dataset.data.reduce((a, b) => a + b, 0) || 1; return c.label + ": " + money(c.parsed) + " (" + (c.parsed / t * 100).toFixed(1) + "%)"; } } } } } }));
+  }
+  const ekeys = Object.keys(d.expenseBy).sort((a, b) => d.expenseBy[b] - d.expenseBy[a]);
+  if (ekeys.length) {
+    charts.push(new Chart($("ch-expenses"), { type: "bar",
+      data: { labels: ekeys, datasets: [{ data: ekeys.map(k => d.expenseBy[k]), backgroundColor: CPAL.map(c => c + "CC"), borderRadius: 4 }] },
+      options: { indexAxis: "y", responsive: true, maintainAspectRatio: false,
+        onClick: (e, els) => { if (els.length && ekeys[els[0].index] !== "(other)") openDrill({ path: "Expenses:" + ekeys[els[0].index], cur: d.cur, negate: false, from: d.from, to: d.to }); },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => money(c.parsed.x) } } },
+        scales: { x: { ticks: { callback: fmtK } }, y: { grid: { display: false } } } } }));
+  }
+}
+
+function render() {
+  destroyCharts();
+  const el = $("report");
+  if (!postings.length) {
+    el.innerHTML = '<div class="empty"><div class="big">No ledger loaded</div>' +
+      'Click <b>Connect folder…</b> and pick the folder holding your Beancount ledgers — every folder containing a main.beancount becomes an entry in the dropdown. Or use <b>Open file…</b> / drag &amp; drop.<br>' +
+      'When opening files manually, select the main file <i>and</i> its included files together.</div>';
+    return;
+  }
+  if (activeTab === "dash") {
+    el.innerHTML = '<div class="toolbar"><span class="hint">' + esc(ledgerTitle || sourceLabel) + " · " +
+      txns.length.toLocaleString() + " transactions · dashboard for the From–To period</span></div>" +
+      renderDashHTML();
+    buildDashCharts();
+    return;
+  }
+  const bar = '<div class="toolbar"><button class="btn" id="expAll">Expand all</button>' +
+    '<button class="btn" id="colAll">Collapse all</button>' +
+    '<span class="hint">' + esc(ledgerTitle || sourceLabel) + " · " +
+    txns.length.toLocaleString() + " transactions · click any number to drill in" +
+    (activeTab === "bs" ? " · as of the To date" : " · for the From–To period") +
+    "</span></div>";
+  el.innerHTML = bar + (activeTab === "tb" ? renderTB() : activeTab === "bs" ? renderBS() : renderPL());
+  $("expAll").onclick = () => {
+    const map = aggregate("0000-00-00", "9999-99-99");
+    expanded[activeTab] = new Set(Object.keys(map));
+    render();
+  };
+  $("colAll").onclick = () => { expanded[activeTab] = new Set(); render(); };
+}
+
+/* ---------------- drill-down ---------------- */
+function openDrill(d) {
+  const { path, cur, negate, from, to } = d;
+  const multi = path === "Income|Expenses";
+  const match = a => multi
+    ? (a.split(":")[0] === "Income" || a.split(":")[0] === "Expenses")
+    : (a === path || a.startsWith(path + ":"));
+  const rows = postings.filter(p => p.cur === cur && p.date >= from && p.date <= to && match(p.acct));
+  $("drillTitle").textContent = d.label || path.replace(/:/g, " › ");
+  $("drillSub").textContent = (from.slice(0, 4) === "0000" ? "through " + to : from + " → " + to) + " · " + cur;
+  let run = 0;
+  let html = '<table class="dtab"><tr><th>Date</th><th>Description</th><th>Account</th>' +
+    '<th class="num">Amount</th><th class="num">Running</th></tr>';
+  const showSub = multi || rows.some(p => p.acct !== path);
+  for (const p of rows) {
+    run += negate ? -p.num : p.num;
+    const t = txns[p.txnId];
+    const desc = (t.payee ? '<span class="payee">' + esc(t.payee) + "</span> " : "") +
+      '<span class="narr">' + esc(t.narr) + "</span>";
+    const v = negate ? -p.num : p.num;
+    html += '<tr class="p" data-txn="' + p.txnId + '">' +
+      '<td class="date">' + p.date + "</td><td>" + desc + "</td>" +
+      '<td class="subacct">' + (showSub ? esc(p.acct) : "") + "</td>" +
+      '<td class="num' + (v < -EPS ? " neg" : "") + '">' + fmt(v) + "</td>" +
+      '<td class="num">' + fmt(run) + "</td></tr>";
+  }
+  html += "</table>";
+  html += '<div class="dfoot">' + rows.length + " postings · total " + fmt(run) + " " + esc(cur) + "</div>";
+  $("drillBody").innerHTML = html;
+  $("overlay").classList.add("show");
+}
+$("drillBody").addEventListener("click", e => {
+  const tr = e.target.closest("tr.p");
+  if (!tr) return;
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains("txndetail")) { next.remove(); return; }
+  const txnId = +tr.dataset.txn;
+  const ps = postings.filter(p => p.txnId === txnId);
+  const det = document.createElement("tr");
+  det.className = "txndetail";
+  det.innerHTML = '<td colspan="5"><table>' +
+    ps.map(p => '<tr><td class="pd">' + esc(p.acct) + '</td><td class="pd num">' +
+      fmt(p.num) + " " + esc(p.cur) + "</td></tr>").join("") + "</table></td>";
+  tr.after(det);
+});
+$("drillClose").onclick = () => $("overlay").classList.remove("show");
+$("overlay").addEventListener("click", e => {
+  if (e.target.id === "overlay") $("overlay").classList.remove("show");
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") $("overlay").classList.remove("show");
+});
+
+/* ---------------- events ---------------- */
+$("report").addEventListener("click", e => {
+  const amt = e.target.closest(".amt");
+  if (amt) { openDrill(JSON.parse(amt.dataset.drill)); return; }
+  const row = e.target.closest("tr.acctrow[data-path]");
+  if (row) {
+    const path = row.dataset.path, tab = row.dataset.tab;
+    if (expanded[tab].has(path)) {
+      for (const k of [...expanded[tab]]) if (k === path || k.startsWith(path + ":")) expanded[tab].delete(k);
+    } else expanded[tab].add(path);
+    render();
+  }
+});
+$("tabs").addEventListener("click", e => {
+  const t = e.target.closest(".tab");
+  if (!t) return;
+  activeTab = t.dataset.tab;
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
+  render();
+});
+$("dateFrom").addEventListener("change", render);
+$("dateTo").addEventListener("change", render);
+$("resetDates").onclick = () => { initDates(); render(); };
+
+function renderBanners() {
+  const b = $("banners");
+  b.innerHTML = "";
+  if (includesMissing.length) {
+    const uniq = [...new Set(includesMissing)];
+    b.innerHTML = '<div class="banner">⚠ This ledger includes files that weren\'t loaded: <b>' +
+      uniq.map(esc).join("</b>, <b>") + "</b>. Numbers may be incomplete.</div>";
+  }
+}
+
+/* book dropdown */
+const sel = $("bookSel");
+for (const bk of BOOKS) {
+  const o = document.createElement("option");
+  o.value = bk.key; o.textContent = bk.label;
+  sel.appendChild(o);
+}
+sel.addEventListener("change", () => {
+  const bk = BOOKS.find(b => b.key === sel.value);
+  if (bk) loadBook(bk);
+});
+$("reloadBtn").onclick = reloadCurrent;
+$("folderBtn").onclick = async () => {
+  if (pendingHandle) {
+    try {
+      const p = await pendingHandle.requestPermission({ mode: "read" });
+      if (p === "granted") {
+        dirHandle = pendingHandle; pendingHandle = null;
+        updateFolderUI(); await discoverBooks(); reloadCurrent(); return;
+      }
+    } catch (e) {}
+    pendingHandle = null;
+  }
+  if (!window.showDirectoryPicker) {
+    bannerAdd("This view doesn't allow direct folder access, so live reads aren't possible here — the dropdown uses the baked snapshot. Use <b>Open file…</b> for up-to-the-minute data, or ask Claude to refresh the artifact.", "err");
+    return;
+  }
+  try {
+    dirHandle = await window.showDirectoryPicker({ mode: "read" });
+    try { await idbSet("dir", dirHandle); } catch (e) {}
+    updateFolderUI();
+    await discoverBooks();
+    if (BOOKS.length && !sel.value) sel.value = BOOKS[0].key;
+    reloadCurrent();
+  } catch (e) { /* picker cancelled or blocked */
+    if (e && e.name !== "AbortError")
+      bannerAdd("Folder access was blocked here (" + esc(e.name || "error") + "). The dropdown will keep using the baked snapshot; Open file… always reads live.", "err");
+  }
+};
+
+/* manual file open + drag & drop */
+function readFileList(list) {
+  const files = [...list];
+  Promise.all(files.map(f => f.text().then(text => ({ name: f.name, text }))))
+    .then(fs => { sel.value = ""; loadFiles(fs); });
+}
+$("openBtn").onclick = () => $("fileInput").click();
+$("fileInput").addEventListener("change", e => {
+  if (e.target.files.length) readFileList(e.target.files);
+  e.target.value = "";
+});
+const dz = document.body;
+["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add("drag"); }));
+["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); if (ev === "drop" || e.target === dz) dz.classList.remove("drag"); }));
+dz.addEventListener("drop", e => { if (e.dataTransfer.files.length) readFileList(e.dataTransfer.files); });
+
+/* startup: restore folder access, then last book */
+render();
+(async function () {
+  await restoreFolder();
+  updateFolderUI();
+  if (dirHandle) await discoverBooks();
+  let last = null;
+  try { last = localStorage.getItem("bcv-book"); } catch (e) {}
+  const bk = BOOKS.find(b => b.key === last);
+  if (bk) { sel.value = bk.key; loadBook(bk); }
+})();
+</script>
+</body>
+</html>

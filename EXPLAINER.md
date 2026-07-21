@@ -29,6 +29,7 @@ flowchart TD
         FI[file-inbox] --> BE[book-entries]
         BE --> RP[reports]
         BE --> DB[dashboard]
+        BE --> RV[report-viewer]
         FE[flag-expense]
     end
     subgraph OPT[Optional modules - toggled in config]
@@ -90,6 +91,7 @@ On a return visit it never re-interviews — it loads your config, shows the pro
 | **flag-expense** | "flag that as a business expense" | Annotates a transaction for later review **without** rebooking it — flag, don't guess. |
 | **reports** | "show my P&L", "balance sheet", "where did my money go?" | Produces an income statement, a plain-English summary, and (Beancount backend) a balance sheet from the ledger. |
 | **dashboard** | "build my dashboard", "refresh the dashboard", "give me an overview page" | Generates a one-page offline HTML dashboard across your sets of books — KPI cards, monthly income vs expenses, income/expense breakdowns, balances, plus payments-due and related-party sections when those modules are on. Read-only; regenerate any time or on a schedule. |
+| **report-viewer** | "report viewer", "explore my ledger", "drill into my numbers" | Gives you a bundled offline HTML app with Trial Balance, Balance Sheet, P&L, and Dashboard tabs — computed in your browser from any Beancount file, every number clickable down to the transaction. Nothing is uploaded anywhere. |
 | **related-party** *(opt)* | "reimbursement owed", "we paid X's bill" | Tracks contributions and reimbursements between your entities; flags misdirected payments. |
 | **claims-helper** *(opt)* | "add this to my claim" | Maintains a per-period claims tracker/form (e.g. a health-spending account) and carries it forward each period. |
 | **payment-plan** *(opt)* | "build a payment plan" | Batches invoices within a configurable daily transfer limit, saves a plan, and adds calendar reminders. |

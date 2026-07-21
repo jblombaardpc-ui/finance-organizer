@@ -10,7 +10,7 @@ finance-onboard  ──writes──>  .finance-organizer/config.yaml   (the cont
                               .finance-organizer/brand.md       (branding)
         │
         ▼  every skill reads the config
-file-inbox → book-entries → reports · dashboard · (flag-expense)        ← core
+file-inbox → book-entries → reports · dashboard · report-viewer · (flag-expense)   ← core
 related-party · claims-helper · payment-plan · bill-reminders · sync-financials · brand-output   ← optional modules
 learn   ← invoked by any skill when something new should be remembered
 ```
@@ -25,6 +25,7 @@ learn   ← invoked by any skill when something new should be remembered
 | **flag-expense** | "flag that as…" | Annotate a transaction for later review without rebooking it. |
 | **reports** | "show my P&L", "balance sheet", "where did my money go" | Income statement + balance sheet + a plain-English summary from the ledger (Beancount; the simple backend gives an income/cash summary — no balance sheet). Periods: year, month, quarter, or FY<year> (the set's fiscal year). |
 | **dashboard** | "build my dashboard", "refresh the dashboard", "overview page" | One-page offline HTML dashboard across the sets of books — per-set KPI cards, monthly income vs expenses, income/expense breakdowns, balances; payments-due and related-party sections when those modules are on. Read-only; regenerate on demand or on a schedule. |
+| **report-viewer** | "report viewer", "explore my ledger", "interactive reports" | Hands over the bundled offline HTML app (assets/): Trial Balance, Balance Sheet, P&L, and Dashboard tabs computed in the browser from any Beancount file — nested accounts, date filters, every number drillable to the transaction. Chromium browsers can connect the ledger folder for live reads; read-only, nothing uploaded. |
 | **related-party** *(opt)* | related-company flows; "reimbursement owed" | Track inter-entity contributions and reimbursements; flag misdirected payments. |
 | **claims-helper** *(opt)* | a benefit-eligible bill; "add to my claim" | Maintain a per-period claims tracker/form (e.g. a health-spending account); carry forward each period. |
 | **payment-plan** *(opt)* | "build a payment plan" | Batch a one-off pile of invoices within a configurable daily transfer limit; save a plan; add calendar reminders. |
