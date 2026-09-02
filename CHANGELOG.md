@@ -3,6 +3,27 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.9.0] — 2026-09-02
+
+Upstreamed from six weeks of daily use of the private jbl-finance fork (2026-07-12 → 2026-09-01); lands on top of 0.7.0 (dashboard) and 0.8.0 (report viewer). Every item here was a real defect or a rule learned the hard way on live books.
+
+### Added
+- **`scripts/repair_rename_ledger.py`** — realigns hand-appended rename-ledger rows whose values sit in the wrong columns (they make `dedup_check.py` silently blind to the files they record). Recognises five malformed layouts, only ever *moves* a value between columns, refuses any row whose action and shape disagree, dry-runs by default, writes a `.bak-<timestamp>` before `--apply`, and exits non-zero while any row is still unrepaired. Wired into `file-inbox` and `conventions.md` ("never hand-append a ledger line").
+- **Source-document links + `scripts/build_source_document_index.py`** — material/flagged/unusual Beancount entries may carry `document:` / `document-N:` metadata (paths relative to the Beancount folder; transaction- or posting-level) pointing at the filed source document. The script builds a per-month index (Markdown, or PDF with `--pdf` + reportlab; `--out x.pdf` implies `--pdf`) for one set and period into the set's `Reports/`, checks every link in the **whole** ledger, and **exits 1 listing each link whose file is missing on disk or resolves outside the set's folder** — so a renamed file can never silently detach from its entry. A ledger that does not load is refused (exit 1) rather than indexed as empty; all ledger text is XML-escaped before it reaches the PDF renderer; entries with no posting in the operating currency are counted and footnoted. Wired into `book-entries` (step 4b), `reports` (step 3b) and `ledger-beancount.md`.
+- **`reports.py --allow-partial`** — see Changed.
+- **Related-party rule: advances are loans, invoices are expenses.** Unbilled contributions / "top-ups" / "emergency funding" to a related party book to a `due from <party>` asset, never an expense; only the party's numbered invoices are expenses. Filed apart too: `Related Party Advances/<Party>/` vs `Expenses/<Party>/`. In the `related-party` skill, `conventions.md` and `ledger-beancount.md`.
+- **Booking hygiene in `book-entries`:** (1b) verify a bank CSV/XLSX export before booking from it — chain the running balance to the prior statement close, render it and look, tie card exports to the statement; (1c) reconcile outgoing e-transfers against the bank's e-transfer history because statements omit the payee. The e-transfer rule is repeated in `related-party`.
+
+### Changed
+- **`reports.py` now refuses a period that runs past the last complete calendar month** (e.g. `--period 2026` asked in September). A half-booked month — spread accruals in, income not yet in — reads as a genuine loss and the reader cannot tell. Pass `--allow-partial` to include it explicitly; the report is then stamped **PARTIAL** in its header and on stderr. Periods ending on or before the last complete month are unaffected. The `reports` skill documents the rule.
+
+### Fixed
+- `repair_rename_ledger.py` (new here, but fixed relative to the fork it came from): only the S6a layout branch had the note-vs-path structural guard, so in the S6b and S4b layouts a row with a note in the `new_path` slot was filed with the note as a path. All three branches now refuse a note-like `new_path` (and S6b, like S6a, refuses a *delete* action that carries a real path). ISO-8601 `T` timestamps are accepted. The fork was re-synced so the two copies are byte-identical.
+- `init_folders.py` now scaffolds `Related Party Advances/<Party>/` for each configured related party when the module is on, so the advances-vs-invoices filing split has somewhere to land.
+
+### Tests
+- New regression tests: partial-period refusal / `--allow-partial` stamping; source-document index (good link, posting-level link, broken link → exit 1, out-of-period broken link still → exit 1, link outside the set folder → exit 1, unloadable ledger → exit 1, `&`/`<` in a narration survives `--pdf`); rename-ledger repair (S6a/S6b/S4a/S9 realignment, S4b/S6b note-as-path refusal, non-zero exit on failures).
+- A pre-release hostile review (fresh-eyes agent, live adversarial runs) found the PDF escaping, S4b, empty-index-on-bad-ledger and period-scoped-integrity defects above; all are fixed and tested here.
 ## [0.8.0] — 2026-07-20
 
 Interactive report viewer release.

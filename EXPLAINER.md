@@ -87,7 +87,7 @@ On a return visit it never re-interviews — it loads your config, shows the pro
 |---|---|---|
 | **finance-onboard** | "set up my finances", "get me started" | The setup interview. Writes config + memory + branding, scaffolds folders and the ledger, and offers a nightly inbox routine. |
 | **file-inbox** | "clear my inbox", "file these" | Routes each document to the right set of books, names it by the convention, de-duplicates via a rename ledger, files it, and hands eligible items to other skills. |
-| **book-entries** | "book last month", "do my entries", "reconcile" | Posts ledger entries (Beancount or simple) per your config, validates them, books when confident, and flags when unsure. |
+| **book-entries** | "book last month", "do my entries", "reconcile" | Posts ledger entries (Beancount or simple) per your config, validates them, books when confident, and flags when unsure. Verifies bank exports before trusting them, links material entries to their source documents, and rebuilds the Source Document Index (broken links fail loudly). |
 | **flag-expense** | "flag that as a business expense" | Annotates a transaction for later review **without** rebooking it — flag, don't guess. |
 | **reports** | "show my P&L", "balance sheet", "where did my money go?" | Produces an income statement, a plain-English summary, and (Beancount backend) a balance sheet from the ledger. |
 | **dashboard** | "build my dashboard", "refresh the dashboard", "give me an overview page" | Generates a one-page offline HTML dashboard across your sets of books — KPI cards, monthly income vs expenses, income/expense breakdowns, balances, plus payments-due and related-party sections when those modules are on. Read-only; regenerate any time or on a schedule. |
@@ -288,7 +288,7 @@ The marketplace also carries optional add-ons that extend the core plugin for a 
 Friends can install in either of two ways:
 
 1. **Marketplace (recommended):** Settings → Capabilities → Plugins → add marketplace → from repository, then enable `finance-organizer`. Updates flow through git.
-2. **`.plugin` file:** install the packaged `finance-organizer-0.8.0.plugin` (at the repo root) directly.
+2. **`.plugin` file:** install the packaged `finance-organizer-0.9.0.plugin` (at the repo root) directly.
 
 Then they just say **"set up my finances"** and the onboarding takes it from there.
 

@@ -16,6 +16,11 @@ Rows whose date or amount can't be parsed are skipped AND counted — the report
 so. Amount parsing tolerates $/€/£, thousands separators, decimal commas
 ("1.234,56"), and accounting negatives ("(45.00)").
 Operating currency comes from the config. Writes/prints Markdown.
+
+The period must end on or before the last COMPLETE calendar month. A period that
+runs into the current or a future month is refused unless --allow-partial is given,
+in which case the report is stamped PARTIAL — a half-booked month with spread
+accruals and no matching income otherwise reads as a genuine loss.
 """
 import argparse, csv, os, re, sys, datetime, calendar
 
@@ -45,6 +50,29 @@ def period_bounds(p, fye="12-31"):
             raise SystemExit(f"bad --period: {p} (month must be 01-12)")
         return datetime.date(y, m, 1), datetime.date(y, m, calendar.monthrange(y, m)[1])
     raise SystemExit(f"bad --period: {p} (use YYYY, YYYY-MM, YYYY-Qn, or FYYYYY)")
+
+
+def last_complete_month_end(today=None):
+    """The last day of the most recent COMPLETE calendar month."""
+    today = today or datetime.date.today()
+    return datetime.date(today.year, today.month, 1) - datetime.timedelta(days=1)
+
+
+def partial_period_check(start, end, allow_partial, today=None):
+    """Refuse (or, with allow_partial, annotate) a period that runs past the last
+    complete month. A statement that quietly includes a half-booked or future month
+    reads as a real result — annual/spread accruals with no matching income look like
+    a loss, and the caller has no way to tell. Returns a note string or ''."""
+    cutoff = last_complete_month_end(today)
+    if end <= cutoff:
+        return ""
+    if not allow_partial:
+        raise SystemExit(
+            f"period ends {end}, after the last complete month ({cutoff}). "
+            f"Report a completed period, or pass --allow-partial to include the "
+            f"partial/future month(s) explicitly (the report will say so).")
+    return (f"⚠ PARTIAL PERIOD: runs to {end}, past the last complete month ({cutoff}); "
+            f"figures after {cutoff} are incomplete — nothing has been projected.")
 
 
 def money(x):
@@ -202,6 +230,9 @@ def main():
     ap.add_argument("--period", required=True)
     ap.add_argument("--out", default="")
     ap.add_argument("--csv", default="")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="permit a period that extends past the last complete month "
+                         "(the report is stamped as partial)")
     a = ap.parse_args()
 
     with open(a.config) as f:
@@ -212,11 +243,15 @@ def main():
         sys.exit(f"set '{a.setid}' not in config")
     s = sets[a.setid]
     start, end = period_bounds(a.period, s.get("fiscal_year_end") or "12-31")
+    partial_note = partial_period_check(start, end, a.allow_partial)
     backend = cfg.get("ledger", {}).get("backend", "beancount")
     base = os.path.dirname(os.path.dirname(os.path.abspath(a.config)))  # working folder (config is in .finance-organizer/)
 
     head = [f"# Financial report - {s.get('label', a.setid)}",
             f"_Period: {a.period} ({start} to {end}) · {cur} · {backend} ledger_", ""]
+    if partial_note:
+        head += [f"**{partial_note}**", ""]
+        print(partial_note, file=sys.stderr)
     body = []
     if backend == "beancount":
         main_path = s.get("ledger_main")

@@ -28,7 +28,7 @@ Folder `<Bank> <Type> <Last4>`, file `<Bank> <Type> <Last4> YYYY-MM.pdf`.
 ## Folder structure (per set)
 
 A sensible default the onboarding can tailor:
-- **Business set:** `Income/` (by stream) and `Expenses/` (by category, with per-vendor subfolders where useful), `Receipts/YYYY-MM/`, `Travel/YYYY-MM Place/` (trip receipts live with the trip only), `Bank Statements/`, `Reports/`, `Beancount/`.
+- **Business set:** `Income/` (by stream) and `Expenses/` (by category, with per-vendor subfolders where useful), `Receipts/YYYY-MM/`, `Travel/YYYY-MM Place/` (trip receipts live with the trip only), `Bank Statements/`, `Reports/`, `Beancount/`. With the related-party module on, add `Related Party Advances/<Party>/` for unbilled contributions / emergency transfers — kept **apart** from that party's invoices in `Expenses/<Party>/`, because advances are a receivable, not an expense (see the **related-party** skill).
 - **Personal set:** `Bank Statements/`, `Receipts/`, `Property/`, `Investments/`, `Insurance/`, `Tax/`, `Reports/`, `Beancount/`, plus module folders (e.g. `Claims/`).
 
 ## Categories follow the accountant's chart
@@ -44,3 +44,7 @@ When a new inbox file arrives:
 2. md5 alone isn't enough for re-downloads (PDF metadata differs); also compare content (pdftotext hash + vendor/date/amount).
 3. Before booking, confirm the ledger doesn't already contain that date + vendor + amount.
 4. Append moves with `scripts/append_rename_ledger.py`. Never create a duplicate file or ledger row; when unsure, compare content, then ask.
+
+### Ledger hygiene — rows in the wrong columns
+
+Never append a ledger row by hand or with an ad-hoc column order. A row whose values sit in the **wrong** columns is worse than a missing row: `dedup_check.py` matches on name and md5 by column, so it silently stops seeing the file that row records. If a ledger has been hand-edited (short rows, a note where the path should be, an unquoted note split on commas), run `scripts/repair_rename_ledger.py --ledger "<set>/Reports/File Rename Ledger.csv"` — a dry run that prints what it would realign; add `--apply` to write (a `.bak-<timestamp>` copy is made first). It only ever **moves** a value between columns, refuses any row where the action and the shape disagree, and exits non-zero while any row is still unrepaired.

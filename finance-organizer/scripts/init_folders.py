@@ -48,6 +48,11 @@ def main():
             mk(os.path.join(folder, "Claims"))
         if modules.get("payment_plan") and s.get("type") == "business":
             mk(os.path.join(folder, "Payment Plans"))
+        if modules.get("related_party") and s.get("type") == "business":
+            # unbilled contributions / emergency transfers = a receivable, filed
+            # apart from the party's invoices in Expenses/ (see conventions.md)
+            for rp in cfg.get("related_parties", []) or []:
+                mk(os.path.join(folder, "Related Party Advances", rp.get("name") or "Related Party"))
 
     # Overlap: the copies dir for business expenses paid on personal accounts,
     # plus the Candidates subfolder file-inbox relies on (see conventions.md).

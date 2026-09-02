@@ -156,6 +156,154 @@ def test_payment_plan():
     ok("payment plan: packing, credit/no-date/bad-date flags, unquoted-comma abort")
 
 
+def test_reports_partial_period_guard():
+    import datetime
+    from reports import partial_period_check, last_complete_month_end
+    today = datetime.date(2026, 9, 2)
+    assert last_complete_month_end(today) == datetime.date(2026, 8, 31)
+    # a completed period passes silently
+    assert partial_period_check(datetime.date(2025, 9, 1), datetime.date(2026, 8, 31), False, today) == ""
+    # a period into the current month is refused without --allow-partial …
+    try:
+        partial_period_check(datetime.date(2026, 9, 1), datetime.date(2026, 9, 30), False, today)
+        assert False, "should have refused"
+    except SystemExit as e:
+        assert "allow-partial" in str(e)
+    # … and stamped with it
+    note = partial_period_check(datetime.date(2026, 1, 1), datetime.date(2026, 12, 31), True, today)
+    assert "PARTIAL" in note and "2026-08-31" in note
+    # end-to-end: the CLI refuses a future month and stamps an allowed one
+    cfg = os.path.join(TMP, ".finance-organizer", "config.yaml")
+    led = os.path.join(TMP, "pp.csv")
+    with open(led, "w") as f:
+        f.write("date,description,account,category,money_in,money_out,set,notes\n"
+                "2026-05-01,Good,Chq,Food,,100.00,pers,\n")
+    r = run(os.path.join(S, "reports.py"), "--config", cfg, "--set", "pers", "--period", "2099-01", "--csv", led)
+    assert r.returncode != 0 and "last complete month" in (r.stdout + r.stderr)
+    r = run(os.path.join(S, "reports.py"), "--config", cfg, "--set", "pers", "--period", "2099-01",
+            "--csv", led, "--allow-partial")
+    assert r.returncode == 0 and "PARTIAL PERIOD" in r.stdout, (r.stdout, r.stderr)
+    ok("reports: refuses partial/future periods unless --allow-partial, then stamps PARTIAL")
+
+
+def test_source_document_index():
+    base = os.path.join(TMP, "sdi")
+    os.makedirs(os.path.join(base, ".finance-organizer"))
+    os.makedirs(os.path.join(base, "Biz", "Beancount"))
+    os.makedirs(os.path.join(base, "Biz", "FY2026", "Expenses", "Insurance"))
+    cfg = os.path.join(base, ".finance-organizer", "config.yaml")
+    with open(cfg, "w") as f:
+        f.write("company: {name: Biz, locality: {currency: CAD}}\nledger: {backend: beancount}\n"
+                "sets_of_books:\n  - {id: biz, label: Biz Corp, type: business, fiscal_year_end: '08-31',"
+                " folder: Biz, ledger_main: Biz/Beancount/main.beancount}\n")
+    good = os.path.join(base, "Biz", "FY2026", "Expenses", "Insurance", "2026-03-04 Intact 1234.56.pdf")
+    open(good, "w").close()
+    with open(os.path.join(base, "Biz", "Beancount", "main.beancount"), "w") as f:
+        f.write('option "operating_currency" "CAD"\n'
+                "2025-01-01 open Assets:Bank:Chequing CAD\n2025-01-01 open Expenses:Insurance CAD\n"
+                "2025-01-01 open Expenses:Office CAD\n2025-01-01 open Equity:Opening CAD\n"
+                '2025-09-01 * "Opening"\n  Assets:Bank:Chequing  10000 CAD\n  Equity:Opening\n'
+                '2026-03-04 * "Intact Insurance" "Annual premium"\n'
+                '  document: "../FY2026/Expenses/Insurance/2026-03-04 Intact 1234.56.pdf"\n'
+                "  Expenses:Insurance  1234.56 CAD\n  Assets:Bank:Chequing\n"
+                '2026-04-10 * "Staples & Co <urgent>" "Toner | pipe"\n  Expenses:Office  45.00 CAD\n'
+                '    document: "../FY2026/Expenses/Office/missing.pdf"\n  Assets:Bank:Chequing\n'
+                '2026-05-01 * "Unlinked"\n  Expenses:Office  5.00 CAD\n  Assets:Bank:Chequing\n'
+                # out of period, but its link is still checked
+                '2025-06-01 * "Old" "prior year"\n  document: "../FY2025/gone.pdf"\n'
+                '  Expenses:Office  1.00 CAD\n  Assets:Bank:Chequing\n')
+    script = os.path.join(S, "build_source_document_index.py")
+    out = os.path.join(base, "Biz", "Reports", "FY2026 Source Document Index.md")   # beside reports.py output
+    r = run(script, "--config", cfg, "--set", "biz", "--period", "FY2026")
+    assert r.returncode == 1 and "missing.pdf" in r.stdout and "gone.pdf" in r.stdout, (r.stdout, r.stderr)
+    text = open(out).read()
+    assert "1,234.56 CAD" in text and "Toner \\| pipe" in text and "Unlinked" not in text and "Old" not in text
+    assert "## March 2026" in text and "## April 2026" in text
+    os.makedirs(os.path.join(base, "Biz", "FY2026", "Expenses", "Office"))
+    open(os.path.join(base, "Biz", "FY2026", "Expenses", "Office", "missing.pdf"), "w").close()
+    r = run(script, "--config", cfg, "--set", "biz", "--period", "FY2026")
+    assert r.returncode == 1 and "gone.pdf" in r.stdout and "missing.pdf" not in r.stdout   # out-of-period link still enforced
+    os.makedirs(os.path.join(base, "Biz", "FY2025"))
+    open(os.path.join(base, "Biz", "FY2025", "gone.pdf"), "w").close()
+    r = run(script, "--config", cfg, "--set", "biz", "--period", "FY2026")
+    assert r.returncode == 0 and "2 linked entries" in r.stdout, (r.stdout, r.stderr)
+    # a link that resolves outside the set folder is broken even though the file exists
+    outside = os.path.join(base, "elsewhere.pdf"); open(outside, "w").close()
+    main_b = os.path.join(base, "Biz", "Beancount", "main.beancount")
+    with open(main_b, "a") as f:
+        f.write('2026-06-01 * "Escape"\n  document: "../../elsewhere.pdf"\n  Expenses:Office  2.00 CAD\n  Assets:Bank:Chequing\n')
+    r = run(script, "--config", cfg, "--set", "biz", "--period", "FY2026")
+    assert r.returncode == 1 and "outside the set folder" in r.stdout, r.stdout
+    # an unloadable ledger must not overwrite the index with an empty one
+    good = open(out).read()
+    with open(main_b, "a") as f:
+        f.write('2026-07-01 * "broken\n  Expenses:Office  1 CAD\n')
+    r = run(script, "--config", cfg, "--set", "biz", "--period", "FY2026")
+    assert r.returncode == 1 and "DOES NOT LOAD" in r.stderr and open(out).read() == good, (r.stdout, r.stderr)
+    # restore a clean ledger for the remaining checks
+    txt = open(main_b).read()
+    open(main_b, "w").write(txt.split('2026-06-01 * "Escape"')[0])
+    r = run(script, "--config", cfg, "--set", "biz", "--period", "2026-05")
+    assert r.returncode != 0 and "bad --period" in (r.stdout + r.stderr)
+    r = run(script, "--config", cfg, "--set", "nope", "--period", "FY2026")
+    assert r.returncode != 0 and "not in config" in (r.stdout + r.stderr)
+    try:
+        import reportlab  # noqa: F401
+        r = run(script, "--config", cfg, "--set", "biz", "--period", "FY2026", "--pdf")
+        assert r.returncode == 0 and os.path.exists(out[:-3] + ".pdf"), (r.stdout, r.stderr)   # "&" and "<urgent>" survive
+        alt = os.path.join(TMP, "alt.pdf")
+        r = run(script, "--config", cfg, "--set", "biz", "--period", "FY2026", "--out", alt)     # .pdf extension implies --pdf
+        assert r.returncode == 0 and open(alt, "rb").read(4) == b"%PDF", (r.stdout, r.stderr)
+    except ImportError:
+        pass
+    ok("source document index: links (txn/posting, whole-ledger, containment), bad ledger refused, PDF escaping")
+
+
+def test_repair_rename_ledger():
+    led = os.path.join(TMP, "repair.csv")
+    hdr = "timestamp,action,fiscal_year,original_path,original_name,md5,new_path,notes\n"
+    md5 = "abcdefabcdefabcdefabcdefabcdefab"
+    with open(led, "w") as f:
+        f.write(hdr +
+                # S6a: ts, original_name, new_name, new_path, md5, action
+                f"2026-08-07 09:00,b.pdf,2026-08-07 B 12.00.pdf,Biz/FY2026/Expenses/2026-08-07 B 12.00.pdf,{md5},move\n"
+                # S6b delete with the note in the new_path slot (the fixed case)
+                f"2026-08-08 09:00,dedupe-delete,c.pdf,{md5},duplicate of a.pdf,\n"
+                # S4a: ts, original_name, new_name, new_path
+                "2026-08-09,d.pdf,2026-08-09 D 5.00.pdf,Biz/FY2026/Expenses/2026-08-09 D 5.00.pdf\n"
+                # S9: canonical row whose unquoted notes split on commas
+                f"2026-08-10 10:00,move,FY2026,Inbox/e.pdf,e.pdf,{md5},Biz/FY2026/e.pdf,note one,note two\n")
+    script = os.path.join(S, "repair_rename_ledger.py")
+    before = open(led).read()
+    r = run(script, "--ledger", led)                     # dry run changes nothing
+    assert r.returncode == 0 and "4 repairable, 0 failed" in r.stdout, (r.stdout, r.stderr)
+    assert open(led).read() == before
+    r = run(script, "--ledger", led, "--apply")
+    assert r.returncode == 0 and "APPLIED" in r.stdout
+    rows = list(csv.reader(open(led)))
+    assert all(len(x) == 8 for x in rows)
+    by_name = {x[4]: x for x in rows[1:]}
+    assert by_name["b.pdf"][1] == "move" and by_name["b.pdf"][2] == "FY2026" and by_name["b.pdf"][6].endswith("B 12.00.pdf")
+    assert by_name["c.pdf"][6] == "" and by_name["c.pdf"][7] == "duplicate of a.pdf"   # note never filed as a path
+    assert by_name["d.pdf"][6].endswith("D 5.00.pdf")
+    assert by_name["e.pdf"][7] == "note one, note two"
+    assert any(x.startswith("repair.csv.bak-") for x in os.listdir(TMP))
+    # rows whose action and shape disagree are refused, and the exit is non-zero
+    with open(led, "a") as f:
+        f.write(f"2026-08-11 09:00,move,f.pdf,{md5},this is a note not a path,\n"       # S6b note-as-path
+                "2026-08-12,g.pdf,duplicate of b.pdf,skipped as dup\n"                   # S4b note-as-path
+                f"2026-08-13 09:00,dedupe-delete,h.pdf,{md5},Biz/FY2026/h.pdf,\n")       # S6b delete with a real path
+    r = run(script, "--ledger", led, "--apply")
+    assert r.returncode == 1 and "3 failed" in r.stdout and "NOT APPLIED" in r.stdout, r.stdout
+    assert "duplicate of b.pdf" not in open(led).read().split("\n")[1]   # nothing rewritten
+    # dedup now sees the repaired b.pdf row by name
+    probe = os.path.join(TMP, "2026-08-07 B 12.00.pdf")
+    open(probe, "w").write("x")
+    r = run(os.path.join(S, "dedup_check.py"), "--file", probe, "--ledger", led)
+    assert "NAME_MATCH" in r.stdout, r.stdout
+    ok("repair_rename_ledger: S6a/S6b/S4a/S9 realigned, note-as-path refused in S6b/S4b, dedup sees repaired rows")
+
+
 def test_rename_ledger_and_dedup():
     led = os.path.join(TMP, "led.csv")
     doc = os.path.join(TMP, "doc.txt")
