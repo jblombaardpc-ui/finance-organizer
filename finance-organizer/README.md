@@ -42,7 +42,8 @@ Everything is driven by `.finance-organizer/config.yaml` in the user's working f
 
 - `pyyaml` — **required** by the config-driven scripts (`init_folders.py`, `init_beancount.py`, `reports.py`, `build_dashboard.py`, `build_source_document_index.py`, `config_get.py`): `pip install pyyaml --break-system-packages`.
 - `pypdf` — **required** by `split_scan.py` (bulk-scan splitting in file-inbox): `pip install pypdf --break-system-packages`.
-- `bean-check` (Beancount) when the Beancount backend is chosen — onboarding can `pip install beancount --break-system-packages` in the sandbox.
+- `bean-check` (Beancount) when the Beancount backend is chosen. Onboarding asks before installing `beancount`; if it can't be installed, runs say **LEDGER NOT VALIDATED** rather than claiming a clean check.
+- Skills never install a package without asking, never delete files (they park them in `<inbox>/_to_delete/`), and keep scheduled-task prompts to "run the skill". See `references/environment.md`.
 - `openpyxl` for spreadsheet outputs; `pdftotext` (poppler) for content-level dedup (optional); `reportlab` only if you want `build_source_document_index.py --pdf` (it writes Markdown without it).
 - Calendar steps (payment-plan, bill-reminders, claims reminders) are **provider-agnostic** — they use whatever calendar connector you've linked (Google Calendar, Microsoft Outlook / Office 365, …). Onboarding recommends a dedicated "Finance" calendar and records `provider`/`id`/`timezone` in `config.yaml` → `calendar`. See `CONNECTORS.md`.
 - *Optional:* the **finance** plugin for advanced close / GAAP statements / variance / audit — the built-in `reports` skill covers everyday statements.

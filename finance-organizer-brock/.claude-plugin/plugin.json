@@ -1,7 +1,7 @@
 {
   "name": "finance-organizer-brock",
-  "version": "0.1.4",
-  "description": "Brock Health PHSP add-on for finance-organizer. Maintains the official Brock Health Spreadsheet Claim Form (GST-5): starts a working form for each claim period from the bundled blank template, adds eligible out-of-pocket medical/dental line items (with duplicate and form-full guards), and carries a fresh blank forward at each period end. Requires and extends the finance-organizer plugin — it reads the same .finance-organizer/config.yaml and activates when claims.provider is 'brock'.",
+  "version": "0.1.5",
+  "description": "Brock Health PHSP add-on for finance-organizer. Fills the official Brock Spreadsheet Claim Form (GST-5) from a bundled blank template: one working form per claim period, eligible medical and dental items with duplicate and form-full guards, and submission tracking. Requires finance-organizer; activates when claims.provider is brock.",
   "author": {
     "name": "Finance Organizer Project"
   },

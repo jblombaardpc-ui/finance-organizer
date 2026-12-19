@@ -18,7 +18,7 @@ One offline HTML file (default `Dashboard.html` in the working folder) with, per
 
 ## Procedure
 
-1. **Dependencies:** `pip install pyyaml --break-system-packages`, plus `beancount` on the Beancount backend.
+1. **Dependencies:** `pyyaml`, plus `beancount` on the Beancount backend. Check they import; if not, ask before installing (`../../references/environment.md`).
 2. **Confirm scope** only if the user asks for something narrower than all sets; default is every set with a `ledger_main`.
 3. **Generate:**
    `${CLAUDE_PLUGIN_ROOT}/scripts/build_dashboard.py --config .finance-organizer/config.yaml [--sets id1,id2] [--out Dashboard.html]`

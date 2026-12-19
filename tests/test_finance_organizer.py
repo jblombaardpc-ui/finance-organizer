@@ -384,6 +384,83 @@ def test_build_dashboard():
     ok("build_dashboard: beancount set rendered, EUR skipped, ledger-less set skipped")
 
 
+def test_park_not_delete():
+    """0.10.0: duplicates and split originals are parked in _to_delete/, never deleted."""
+    led = os.path.join(TMP, "park.csv")
+    park_dir = os.path.join(TMP, "Finance Inbox", "_to_delete")
+    os.makedirs(park_dir, exist_ok=True)
+    doc = os.path.join(park_dir, "dup.pdf")
+    open(doc, "w").write("dup content")
+    r = run(os.path.join(S, "append_rename_ledger.py"), "--ledger", led, "--new", doc,
+            "--original", "Finance Inbox/dup.pdf", "--action", "park", "--notes", "duplicate of Biz/a.pdf")
+    assert r.returncode == 0, r.stderr
+    r = run(os.path.join(S, "repair_rename_ledger.py"), "--ledger", led)
+    assert r.returncode == 0 and "0 failed" in r.stdout, r.stdout      # 'park' is a known action
+    r = run(os.path.join(S, "dedup_check.py"), "--file", doc, "--ledger", led)
+    assert "DUPLICATE_MD5" in r.stdout and "_to_delete" in r.stdout and "dedupe-delete" not in r.stdout, r.stdout
+    assert "_to_delete" in open(os.path.join(S, "split_scan.py")).read()
+    skills = os.path.join(ROOT, "finance-organizer", "skills")
+    for name in os.listdir(skills):
+        t = open(os.path.join(skills, name, "SKILL.md")).read()
+        assert "request delete permission" not in t and "dedupe-delete (" not in t, name
+    ok("park-not-delete: park rows accepted by repair, dedup points at _to_delete/, no skill deletes")
+
+
+def test_no_unasked_installs():
+    """0.10.0: skills never run pip on their own; they point at environment.md and ask first."""
+    env = os.path.join(ROOT, "finance-organizer", "references", "environment.md")
+    assert "LEDGER NOT VALIDATED" in open(env).read()
+    for base in ("finance-organizer", "finance-organizer-brock"):
+        skills = os.path.join(ROOT, base, "skills")
+        for name in os.listdir(skills):
+            t = open(os.path.join(skills, name, "SKILL.md")).read()
+            assert "pip install" not in t, f"{base}/{name} tells the run to pip install"
+    for name in ("finance-onboard", "book-entries", "dashboard", "flag-expense"):
+        t = open(os.path.join(ROOT, "finance-organizer", "skills", name, "SKILL.md")).read()
+        assert "environment.md" in t, name
+    ok("installs: no skill runs pip unasked; validation fallback documented")
+
+
+def test_manifests():
+    """Descriptions stay under the app validator's 500-char limit; versions agree."""
+    import json
+    mp = json.load(open(os.path.join(ROOT, ".claude-plugin", "marketplace.json")))
+    versions = {}
+    for entry in mp["plugins"]:
+        pj = json.load(open(os.path.join(ROOT, entry["source"], ".claude-plugin", "plugin.json")))
+        assert len(pj["description"]) <= 450, (entry["name"], len(pj["description"]))
+        assert len(entry["description"]) <= 450, (entry["name"], len(entry["description"]))
+        assert pj["name"] == entry["name"]
+        versions[pj["name"]] = pj["version"]
+    assert mp["metadata"]["version"] == versions["finance-organizer"]
+    ok("manifests: descriptions <= 450 chars (limit 500), marketplace version matches core")
+
+
+def test_dashboard_payments_due_and_sri():
+    d = tempfile.mkdtemp(prefix="fo-dash2-")
+    os.makedirs(os.path.join(d, ".finance-organizer"))
+    os.makedirs(os.path.join(d, "Reports"))
+    open(os.path.join(d, ".finance-organizer", "config.yaml"), "w").write(
+        "version: 1\ncompany:\n  name: T\n  locality: {currency: CAD}\n"
+        "ledger: {backend: beancount}\n"
+        "sets_of_books:\n  - {id: none, label: NoLedger, type: personal, fiscal_year_end: '12-31', folder: x}\n"
+        "modules: {bill_reminders: true}\n"
+        "bill_reminders: {tracker_path: Reports/Payments Due.md}\n")
+    open(os.path.join(d, "Reports", "Payments Due.md"), "w").write(
+        "| Account | Due | Last payment |\n|---|---|---|\n"
+        "| Visa 2222 | 2026-12-10 | MISSED (checked 2026-12-12) |\n"
+        "| Loan 5555 | 2026-12-15 | PAID |\n")
+    r = run(os.path.join(S, "build_dashboard.py"), "--config", os.path.join(d, ".finance-organizer", "config.yaml"))
+    assert r.returncode == 0, r.stderr
+    h = open(os.path.join(d, "Dashboard.html")).read()
+    assert '<tr class="alert"><td>Visa 2222' in h and '<tr><td>Loan 5555' in h
+    assert 'integrity="sha384-' in h and 'crossorigin="anonymous"' in h
+    src = open(os.path.join(S, "build_dashboard.py")).read()
+    assert "jb-" not in src
+    shutil.rmtree(d, ignore_errors=True)
+    ok("dashboard: MISSED/UNDERPAID rows highlighted, Chart.js pinned with SRI")
+
+
 def preflight():
     """One clear message for missing deps instead of N confusing test failures."""
     missing = []

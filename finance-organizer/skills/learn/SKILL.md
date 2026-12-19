@@ -15,7 +15,7 @@ Follow `../../references/learning.md`. The point: the organizer should get smart
 ## Procedure
 
 1. **State the fact** in one line.
-2. **Say where it goes:** a structured `config.yaml` field (accounts, modules, tax, sets of books, related parties) or a dated bullet in `.finance-organizer/memory.md` (vendor→category mappings, judgement calls, routing rules, decisions).
+2. **Say where it goes:** a structured `config.yaml` field (accounts, modules, tax, sets of books, related parties) or a dated bullet in `.finance-organizer/memory.md` (vendor→category mappings, judgement calls, routing rules, decisions). When the user answers a question a skill asked them ("that coffee run is a business expense", "transfers to my partner are household, not business"), offer to save it under **Standing rulings**, so no run asks the same question twice.
 3. **Ask "want me to remember this?"** Write only on a clear yes.
 4. **Write it:** update the config field, or append a dated, grouped bullet to `memory.md`. Show what you wrote.
 

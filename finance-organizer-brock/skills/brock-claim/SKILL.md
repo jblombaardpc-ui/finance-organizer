@@ -43,6 +43,7 @@ At the start of each claim year (or the first time a Brock bill arrives), create
 
 Only **eligible, out-of-pocket** amounts (config `eligible[]`): the patient portion **net of any insurance reimbursement** (e.g. what's left after a group-benefits EOB), prescriptions, dental, vision, and services by registered practitioners. Exclude anything in `ineligible[]` (typically cosmetics, gym/fitness) and say what you excluded. If a receipt mixes eligible and ineligible items, claim only the eligible portion.
 
+0. **Pick the right form and patient.** The claim period comes from the **service date**, not the date the receipt was filed or paid: a service on the last day of one period goes on that period's form even if it's filed weeks later (if that form is already submitted, start a continuation form for that period and tell the user). The patient is the person who **received the service**, not whoever's card paid for it; if the receipt doesn't say, ask.
 1. **Duplicate rail: never claim the same patient + service date + amount twice.** Check the working form before adding (the script also skips duplicates and prints `SKIP duplicate`), so a re-processed receipt can never claim twice.
 2. Add a line per eligible expense:
 
@@ -61,6 +62,8 @@ Only **eligible, out-of-pocket** amounts (config `eligible[]`): the patient port
 At the end of each claim period (`claims.period_end`):
 
 1. Offer a **submit reminder** — a calendar event ahead of the deadline if a calendar is connected (config `calendar`), otherwise a note/scheduled task. The completed form goes to Brock with all receipts and the planholder's payment.
+1b. **When the user says it's submitted**, rename the working form from "(working)" to "(submitted YYYY-MM-DD)" so nothing is ever added to it again, and, if the bill-reminders module is on, add the expected Brock debit (Total Fee Payable) to the Payments Due tracker so its payment check can confirm it cleared.
+1c. **Nag on late submissions.** Each time this skill runs, look for a working form whose period ended more than 30 days ago and still says "(working)". If there is one, say so first in your report, with its Total Claim: money is waiting to be reimbursed.
 2. Carry a **fresh blank** forward: start the new period's working form from the bundled template. Never keep adding to a submitted form.
 
 ## Brock resources

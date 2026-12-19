@@ -3,7 +3,7 @@
 
 Usage:
   build_dashboard.py --config .finance-organizer/config.yaml \
-      [--sets pc,jb-personal] [--out Dashboard.html]
+      [--sets business,personal] [--out Dashboard.html]
 
 Per set (Beancount backend): current-fiscal-year monthly income vs expenses,
 income by stream, expenses by category, and asset/liability balances.
@@ -174,10 +174,15 @@ def related_rows(setdata, overlap):
     return rows
 
 
+def payment_alert(row):
+    """True when a Payments Due row records a missed or short payment (bill-reminders step 2b)."""
+    return any(re.search(r"\b(MISSED|UNDERPAID)\b", str(c)) for c in row)
+
+
 HTML_HEAD = """<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{title}</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js" integrity="sha384-hfkuqrKeWFmnTMWN31VWyoe8xgdTADD11kgxmdpx2uyE6j5Az5uZq6u6AKYYmAOw" crossorigin="anonymous"></script>
 <style>
 :root{{--bg:#f6f7f9;--card:#fff;--hdr:#16233a;--txt:#1f2430;--mut:#6c757d;--neg:#c0392b;--radius:10px;--gap:16px}}
 *{{margin:0;padding:0;box-sizing:border-box}}
@@ -192,6 +197,7 @@ h2{{font-size:15px;font-weight:600;margin:22px 4px 10px}}
 .kpi .v{{font-size:22px;font-weight:700}} .kpi .v.neg{{color:var(--neg)}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:var(--gap)}}
 .card{{background:var(--card);border-radius:var(--radius);padding:18px 22px;box-shadow:0 1px 3px rgba(0,0,0,.08)}}
+tr.alert td{{color:var(--neg);font-weight:700}}
 .card.wide{{grid-column:1/-1}} .card h3{{font-size:13.5px;font-weight:600;margin-bottom:12px}}
 .card canvas{{max-height:290px}}
 table{{width:100%;border-collapse:collapse;font-size:13px}}
@@ -323,7 +329,8 @@ def main():
             for hdr, rows in md_tables(tp):
                 parts.append('<table><thead><tr>' + "".join(f'<th>{esc(h)}</th>' for h in hdr)
                              + '</tr></thead><tbody>'
-                             + "".join('<tr>' + "".join(f'<td>{esc(c)}</td>' for c in r) + '</tr>' for r in rows)
+                             + "".join(('<tr class="alert">' if payment_alert(r) else '<tr>')
+                                       + "".join(f'<td>{esc(c)}</td>' for c in r) + '</tr>' for r in rows)
                              + '</tbody></table><br>')
             parts.append(f'<p class="muted">From {esc(br["tracker_path"])} — refresh via the bill-reminders skill.</p></div>')
             sections.append("\n".join(parts))

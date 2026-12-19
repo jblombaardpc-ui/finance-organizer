@@ -4,7 +4,7 @@ Plain-text, auditable double-entry. Works for any number of sets of books.
 
 ## Setup (onboarding does this once)
 
-1. Install: `pip install beancount --break-system-packages` (in the sandbox). Provides `bean-check` and `bean-report`.
+1. Install: check `python3 -c "import beancount"` first; if it's missing, **ask the user** before `python3 -m pip install beancount` (add `--break-system-packages` only if pip refuses). Provides `bean-check`. If it can't be installed, follow `environment.md`.
 2. Scaffold a starter ledger per set: `scripts/init_beancount.py --config .finance-organizer/config.yaml --set <set-id> --out "<set folder>/Beancount"`. This writes `main.beancount` (options + includes), `accounts.beancount` (open directives for the config's mapped accounts + the overlap accounts + an `Income:`/`Expenses:` account per the accountant's chart from `prior_financials.chart_of_accounts`, or `Uncategorized` roots if none were provided), and `opening.beancount` (opening balances placeholder to fill from statements).
 3. Validate: `bean-check "<set folder>/Beancount/main.beancount"`. If `bean-check` isn't on PATH (pip often puts it in `~/.local/bin`), call it by full path, or validate version-proof with:
    `python3 -c "import sys; from beancount import loader; e,err,_=loader.load_file('<main>'); print(len(err),'errors'); [print(x) for x in err[:10]]; sys.exit(1 if err else 0)"`
@@ -27,4 +27,4 @@ Plain-text, auditable double-entry. Works for any number of sets of books.
 
 ## Autonomy & validation
 
-Book entries you're confident about, then run `bean-check` (must pass, assertions intact). **Stop and ask** on anything ambiguous (business vs personal, unmatched transfer, unknown account/vendor, or anything that would move a reconciled figure) — or use the **flag-expense** skill to annotate without rebooking.
+Book entries you're confident about, then run `bean-check` (must pass, assertions intact). If it can't run at all, report **LEDGER NOT VALIDATED** per `environment.md`; never call an unchecked ledger clean. **Stop and ask** on anything ambiguous (business vs personal, unmatched transfer, unknown account/vendor, or anything that would move a reconciled figure) — or use the **flag-expense** skill to annotate without rebooking.

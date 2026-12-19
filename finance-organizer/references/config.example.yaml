@@ -151,8 +151,12 @@ bill_reminders:                # recurring statement due dates + minimum payment
   accounts:                    # which mapped accounts to remind on, and how they're paid
     - last4: "2222"            # Business Visa
       mode: "manual"           # manual = you pay it → "Pay"; auto_debit = pre-authorized → "Ensure funds"
+      pay_from: "1111"         # optional: account the payment comes out of (named in the reminder)
+      pays: "full"             # optional: full (clear the statement balance) | minimum
     - last4: "3333"            # Personal Visa
       mode: "manual"
+      pay_from: "4444"
+      pays: "full"
 
 integrations:                  # financial tools you've connected (tool-agnostic)
   accounting: "quickbooks"     # quickbooks | xero | none

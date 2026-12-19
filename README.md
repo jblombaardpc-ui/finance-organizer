@@ -11,7 +11,7 @@ This is a standard `SKILL.md` plugin/marketplace, so it works on any agent that 
 ### Claude (Cowork / desktop)
 
 - **Marketplace (recommended):** open **Settings → Capabilities → Plugins**, add a marketplace **from a repository**, and point it at this GitHub repo. Then install **finance-organizer**.
-- **Or the packaged file:** install the `finance-organizer-0.9.0.plugin` file (at the repo root) directly (Settings → Capabilities → Plugins → upload a custom plugin).
+- **Or the packaged file:** install the `finance-organizer-0.10.0.plugin` file (at the repo root) directly (Settings → Capabilities → Plugins → upload a custom plugin).
 
 See Anthropic's [Use plugins in Claude](https://support.claude.com/en/articles/13837440-use-plugins-in-claude).
 
@@ -42,11 +42,11 @@ The skills call helper scripts via Claude's `${CLAUDE_PLUGIN_ROOT}` path variabl
 
 ### Share with a friend
 
-Send them this repo (or the `finance-organizer-0.9.0.plugin` file); they set it up with any of the above, then say **"set up my finances"**.
+Send them this repo (or the `finance-organizer-0.10.0.plugin` file); they set it up with any of the above, then say **"set up my finances"**.
 
 ## Add-on: finance-organizer-brock (optional)
 
-For users whose health-spending plan is a **Brock Health PHSP** (https://www.brockhealth.ca). It replaces the core generic claims tracker with Brock's **official Spreadsheet Claim Form (GST-5)** — bundled blank template, per-period working form, duplicate/form-full guards, and period rollover. **Requires the core `finance-organizer` plugin** (it reads the same config and activates when `claims.provider: brock`). Install from this marketplace or via `finance-organizer-brock-0.1.4.plugin` at the repo root. See `finance-organizer-brock/README.md`.
+For users whose health-spending plan is a **Brock Health PHSP** (https://www.brockhealth.ca). It replaces the core generic claims tracker with Brock's **official Spreadsheet Claim Form (GST-5)** — bundled blank template, per-period working form, duplicate/form-full guards, and period rollover. **Requires the core `finance-organizer` plugin** (it reads the same config and activates when `claims.provider: brock`). Install from this marketplace or via `finance-organizer-brock-0.1.5.plugin` at the repo root. See `finance-organizer-brock/README.md`.
 
 ## Tests
 
@@ -61,7 +61,7 @@ Onboarding will offer to use these if installed — they make setup richer but a
 
 ## First run
 
-Say **"set up my finances"** / **"get me started"** → the `finance-onboard` skill walks through company structure, accounts, overlap rules, locality & tax, ledger choice (Beancount recommended; it can be installed automatically), branding, and which optional modules to turn on. It writes everything to `.finance-organizer/` (with your approval) and offers a nightly inbox routine.
+Say **"set up my finances"** / **"get me started"** → the `finance-onboard` skill walks through company structure, accounts, overlap rules, locality & tax, ledger choice (Beancount recommended; onboarding asks before installing it, and offers the simple ledger if your sandbox can't install packages), branding, and which optional modules to turn on. It writes everything to `.finance-organizer/` (with your approval) and offers a nightly inbox routine.
 
 See `finance-organizer/README.md` for the skill list and `finance-organizer/references/config-schema.md` for the config contract.
 

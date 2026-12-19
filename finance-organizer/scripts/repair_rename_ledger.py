@@ -39,7 +39,7 @@ TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$")
 ACTIONS = {"move", "copy", "file", "rename", "generate", "folder-rename",
            "dedupe-delete", "delete", "split", "reorg", "note", "review",
            "create", "move-out", "skip-duplicate", "replace", "split-move",
-           "split-file", "supersede", "dedup-delete"}
+           "split-file", "supersede", "dedup-delete", "park"}
 # Actions whose row records a REMOVAL, so the slot that normally holds new_path
 # holds an explanatory note instead. "dedup-delete" is a typo variant seen in
 # real ledgers; keep it here or its rows get their note filed as a path.

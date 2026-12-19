@@ -60,7 +60,7 @@ def main():
         print("RESULT: DUPLICATE_MD5")
         for r in md5_hits[:3]:
             print("  in ledger ->", r.get("action"), "|", r.get("new_path"), "|", r.get("notes"))
-        print("Do NOT refile; dedupe-delete from the inbox and log it.")
+        print("Do NOT refile; move it to <inbox>/_to_delete/ and log it with action 'park'.")
     elif name_hits:
         print("RESULT: NAME_MATCH")
         for r in name_hits[:3]:

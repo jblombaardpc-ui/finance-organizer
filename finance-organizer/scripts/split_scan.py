@@ -19,7 +19,7 @@ CUT (write one PDF per document):
 
 The output PDFs are the things you then identify, dedup, name, and file exactly as
 if each had arrived in the inbox on its own. The original bulk scan is left in place;
-delete it (and log a row) only after every part is filed.
+move it to <inbox>/_to_delete/ (and log a 'park' row) only after every part is filed.
 
 Ranges are 1-based and inclusive. "1-2,3,4-6" => [1,2] [3] [4,5,6]. Pages may not
 repeat and must stay within the document; order is preserved as written.
@@ -160,7 +160,7 @@ def main():
     if missing:
         print(f"NOTE: pages not included in any part: {missing} (intentional? blanks/separators are fine to drop)")
     print("NEXT: identify, dedup, name, and file each part as its own inbox document.")
-    print("Then delete the original bulk scan and log a row in the rename ledger.")
+    print("Then move the original bulk scan to <inbox>/_to_delete/ and log it (action 'park').")
 
 
 if __name__ == "__main__":

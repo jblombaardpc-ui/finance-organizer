@@ -37,9 +37,14 @@ Trigger when you encounter something that will recur and isn't already in the co
 ## Tax
 - ...
 
+## Standing rulings
+- 2026-06-21: Phone bill is always the business set (user ruled after being asked twice)
+
 ## Decisions
 - ...
 ```
+
+Every skill checks **Standing rulings** before asking the user anything; a question already answered there gets the recorded answer, not a new question.
 
 ## Rules
 

@@ -21,7 +21,7 @@ When the user asks to "flag" something they mean **note it for later review, not
 
 ## Then
 
-- Validate (Beancount: `bean-check`).
+- Validate (Beancount: `bean-check`; if it can't run, say **LEDGER NOT VALIDATED**, per `../../references/environment.md`).
 - **Offer** to do the actual reclassification and refresh affected periods — but don't do it unprompted. The user (or their accountant) actions reclassifications after review.
 
 ## Why

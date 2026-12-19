@@ -37,7 +37,7 @@ If the user supplied prior-year accountant/audited statements at onboarding (`co
 
 ## Dedup — rename ledger (one per set)
 
-Each set keeps `<set folder>/Reports/File Rename Ledger.csv`: `timestamp, action, fiscal_year, original_path, original_name, md5, new_path, notes`. Log every move/rename/dedupe-delete with the file's md5.
+Each set keeps `<set folder>/Reports/File Rename Ledger.csv`: `timestamp, action, fiscal_year, original_path, original_name, md5, new_path, notes`. Log every move/rename/park with the file's md5. Files are never deleted: duplicates and split originals are moved to `<inbox>/_to_delete/` (action `park`) for the user to empty.
 
 When a new inbox file arrives:
 1. `scripts/dedup_check.py --file <f> --ledger <set>/Reports/File Rename Ledger.csv`. An md5 or name match means it's already filed — don't refile.

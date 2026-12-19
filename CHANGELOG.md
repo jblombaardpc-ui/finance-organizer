@@ -3,6 +3,32 @@
 All notable changes to the finance-organizer plugin are recorded here.
 This project uses [semantic versioning](https://semver.org/).
 
+## [0.10.0 / finance-organizer-brock 0.1.5] - 2026-12-19
+
+Safety and payment-checking release, from a review of the plugin against lessons learned in daily use of the private fork (2026-09 to 2026-12).
+
+### Added
+- **`references/environment.md`**, read by every skill: never install a Python package without asking (and never on an unattended run); a validation fallback order ending in **LEDGER NOT VALIDATED** so a run can never claim a clean check it didn't do; park files instead of deleting them; keep scheduled-task prompts to "Run the finance-organizer <skill> skill."
+- **bill-reminders: posted-payment check.** For each due date in the last 7 days the skill now looks for the payment on the bank side and marks it PAID, UNDERPAID, MISSED (same-day calendar event, top of the report) or UNVERIFIED (asks for a current statement; never assumes "pending"). It also flags past-due amounts, late fees, interest on a paid-in-full card and returned payments on each new statement. The tracker gains "pays from" and "last payment status" columns.
+- **bill-reminders config:** optional `pay_from` (last 4 of the paying account, named in every reminder) and `pays: full | minimum` per account. "Pays in full by hand" is spelled out as different from autopay.
+- **Dashboard:** MISSED and UNDERPAID rows in the Payments due table are highlighted.
+- **book-entries:** balance assertions only from statement closes or day-boundary balances (1d); identify the card before booking a card payment, never "presumed" (1e); check Standing rulings before asking.
+- **learn / learning.md:** a "Standing rulings" section in `memory.md`, so the same question is never asked twice.
+- **sync-financials:** skip draft invoices and report an unchanged draft once, not every run.
+- **brock-claim (0.1.5):** claim period follows the service date; the patient is the person who received the service, not the card holder; rename the form "(submitted <date>)" on submission and add the expected Brock debit to the Payments Due tracker; nag when a period ended more than 30 days ago and its form is still "(working)".
+
+### Changed
+- **Files are never deleted.** file-inbox, `dedup_check.py` and `split_scan.py` now move duplicates and split originals to `<inbox>/_to_delete/` and log them with the new action `park` (accepted by `repair_rename_ledger.py`). Unattended nightly runs can't answer a delete prompt, and some sandboxes block deletes.
+- **Onboarding, dashboard, book-entries, flag-expense and ledger-beancount** no longer run `pip install` on their own; they check the package imports and ask first, and onboarding offers the simple ledger if Beancount can't be installed.
+- The dashboard pins Chart.js 4.5.1 (`dist/chart.umd.js`) with a subresource-integrity hash, matching the report viewer.
+- The Brock add-on's manifest description is shorter (334 characters, was 487 against a 500 limit).
+
+### Fixed
+- A `build_dashboard.py` usage example carried the author's own set ids; now `business,personal`.
+
+### Tests
+- New: park-not-delete (park rows pass repair, dedup points at `_to_delete/`, no skill deletes); no skill runs pip unasked; manifest descriptions <= 450 characters and marketplace version matches core; dashboard alert rows and Chart.js SRI.
+
 ## [0.9.0] — 2026-09-02
 
 Upstreamed from six weeks of daily use of the private jbl-finance fork (2026-07-12 → 2026-09-01); lands on top of 0.7.0 (dashboard) and 0.8.0 (report viewer). Every item here was a real defect or a rule learned the hard way on live books.
